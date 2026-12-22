@@ -1,0 +1,11 @@
+terraform-provider-kimchi
+
+.terraform/
+.terraform.lock.hcl
+*.tfstate*
+*.tfvars
+
+crash.log
+crash.*.log
+
+dev.tfrc

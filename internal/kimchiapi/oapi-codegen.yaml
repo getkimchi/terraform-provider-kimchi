@@ -1,0 +1,6 @@
+package: kimchiapi
+generate:
+  models: true
+  client: true
+output-options:
+  client-type-name: APIClient
