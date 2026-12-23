@@ -35,7 +35,7 @@ resource "kimchi_workspace_template" "test" {
 					resource.TestCheckResourceAttr(testResourceAddress, "cpu", "2"),
 					resource.TestCheckResourceAttr(testResourceAddress, "memory", "512Mi"),
 					resource.TestCheckResourceAttr(testResourceAddress, "storage", "4096Mi"),
-					testCheckFakeTemplate(fake, "tpl-1", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
 						if template.CPU != "2000m" || template.Memory != "0.5Gi" || template.Storage != "4Gi" {
 							return fmt.Errorf("API quantities were not normalized: %#v", template)
 						}
@@ -50,7 +50,7 @@ resource "kimchi_workspace_template" "test" {
 			},
 			{
 				PreConfig: func() {
-					template := fake.getTemplate("tpl-1")
+					template := fake.getTemplate("00000000-0000-0000-0000-000000000001")
 					template.CPU = "3"
 					template.Memory = "1Gi"
 					fake.setTemplate(template)
@@ -73,7 +73,7 @@ func TestAccWorkspaceTemplate_CollectionOrderIsNotChange(t *testing.T) {
 		return testAccProviderConfig(fake.server.URL) + fmt.Sprintf(`
 resource "kimchi_workspace_template" "test" {
   name     = "ordering"
-  packages = [%s]
+  devkit_packages = [%s]
   network = {
     allowed = [%s]
     denied  = [%s]
@@ -131,7 +131,7 @@ resource "kimchi_workspace_template" "test" {
 						{
 							PreConfig: func() {
 								fake.setEmptyNetworkResponse(false)
-								template := fake.getTemplate("tpl-1")
+								template := fake.getTemplate("00000000-0000-0000-0000-000000000001")
 								template.Network = &fakeNetwork{DenyByDefault: false}
 								fake.setTemplate(template)
 							},
@@ -240,7 +240,7 @@ resource "kimchi_workspace_template" "test" {
 			checks := []plancheck.PlanCheck{
 				plancheck.ExpectUnknownValue(testResourceAddress, tfjsonpath.New("id")),
 			}
-			for _, attribute := range []string{"description", "cpu", "memory", "storage", "packages", "startup_script", "files", "keep_deleted_for"} {
+			for _, attribute := range []string{"description", "cpu", "memory", "storage", "devkit_packages", "startup_script", "files", "keep_deleted_for"} {
 				checks = append(checks, plancheck.ExpectKnownValue(testResourceAddress, tfjsonpath.New(attribute), knownvalue.Null()))
 			}
 			if network == "" {

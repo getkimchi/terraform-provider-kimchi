@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -19,7 +20,8 @@ import (
 const defaultAPIURL = "https://api.cast.ai"
 
 type kimchiProvider struct {
-	version string
+	version               string
+	workspacePollInterval time.Duration
 }
 
 type providerData struct {
@@ -29,7 +31,7 @@ type providerData struct {
 
 func New(version string) func() provider.Provider {
 	return func() provider.Provider {
-		return &kimchiProvider{version: version}
+		return &kimchiProvider{version: version, workspacePollInterval: defaultWorkspacePollInterval}
 	}
 }
 
@@ -131,6 +133,7 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewWorkspaceTemplateResource,
+		func() resource.Resource { return newWorkspaceResource(p.workspacePollInterval) },
 	}
 }
 

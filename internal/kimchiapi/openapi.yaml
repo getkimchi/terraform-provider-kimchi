@@ -142,8 +142,271 @@ paths:
       summary: Update a workspace template (full replacement).
       tags:
         - WorkspaceTemplatesAPI
+  /ai-optimizer/v1beta/organizations/{organizationId}/workspaces:
+    post:
+      description: Creates a workspace.
+      operationId: WorkspacesAPI_CreateWorkspace
+      parameters:
+        - description: The ID of the organization.
+          in: path
+          name: organizationId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Workspace'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: Default error response
+      summary: Create a workspace.
+      tags:
+        - WorkspacesAPI
+  /ai-optimizer/v1beta/organizations/{organizationId}/workspaces/{id}:
+    delete:
+      description: Deletes a workspace.
+      operationId: WorkspacesAPI_DeleteWorkspace
+      parameters:
+        - description: The ID of the organization.
+          in: path
+          name: organizationId
+          required: true
+          schema:
+            type: string
+        - description: The ID of the workspace.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: IMMEDIATE_DELETE bypasses archival and immediately deletes the workspace.
+          in: query
+          name: deleteOption
+          schema:
+            enum:
+              - DELETE_OPTION_UNSPECIFIED
+              - ARCHIVE
+              - IMMEDIATE_DELETE
+            format: enum
+            type: string
+      responses:
+        "200":
+          content: {}
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: Default error response
+      summary: Delete workspace.
+      tags:
+        - WorkspacesAPI
+    get:
+      description: Gets a workspace by ID.
+      operationId: WorkspacesAPI_GetWorkspace
+      parameters:
+        - description: The ID of the organization.
+          in: path
+          name: organizationId
+          required: true
+          schema:
+            type: string
+        - description: The ID of the workspace.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: Default error response
+      summary: Get workspace by ID.
+      tags:
+        - WorkspacesAPI
+    patch:
+      description: Updates the mutable configuration of an existing workspace.
+      operationId: WorkspacesAPI_UpdateWorkspace
+      parameters:
+        - description: The ID of the organization.
+          in: path
+          name: organizationId
+          required: true
+          schema:
+            type: string
+        - description: The ID of the workspace.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkspaceRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: Default error response
+      summary: Update workspace configuration.
+      tags:
+        - WorkspacesAPI
+    put:
+      description: Creates or updates a workspace.
+      operationId: WorkspacesAPI_UpsertWorkspace
+      parameters:
+        - description: The ID of the organization.
+          in: path
+          name: organizationId
+          required: true
+          schema:
+            type: string
+        - description: The ID of the workspace.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Workspace'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: Default error response
+      summary: Create or update a workspace.
+      tags:
+        - WorkspacesAPI
 components:
   schemas:
+    Workspace:
+      description: Workspace represents a sandbox workspace.
+      properties:
+        description:
+          description: The description of the workspace.
+          type: string
+        id:
+          description: The ID of the workspace.
+          readOnly: true
+          type: string
+        idleTimeout:
+          description: Per-workspace auto-hibernation timeout in seconds.
+          pattern: ^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,9})?s$
+          type: string
+        spec:
+          allOf:
+            - $ref: '#/components/schemas/WorkspaceSpec'
+          description: Only resolved resource values are populated on output.
+        status:
+          description: Status of the workspace.
+          enum:
+            - STATUS_UNSPECIFIED
+            - INITIALIZING
+            - ACTIVE
+            - SUSPENDED
+            - DELETING
+            - UNKNOWN
+            - TERMINATED
+            - FAILED
+            - ARCHIVED
+          format: enum
+          readOnly: true
+          type: string
+        templateId:
+          description: The ID of the workspace template used at creation time.
+          type: string
+        uri:
+          description: URI for accessing the workspace via websocket.
+          readOnly: true
+          type: string
+      type: object
+    WorkspaceSpec:
+      description: Create-time workspace parameters; output contains only resources.
+      properties:
+        resources:
+          allOf:
+            - $ref: '#/components/schemas/WorkspaceResources'
+          description: Resolved resource requests.
+      type: object
+    UpdateWorkspaceRequest:
+      description: Request message for updating mutable workspace configuration.
+      properties:
+        cpu:
+          description: New primary-container CPU request.
+          type: string
+        egressPolicy:
+          allOf:
+            - $ref: '#/components/schemas/EgressPolicy'
+          description: Replacement egress policy.
+        id:
+          description: The ID of the workspace.
+          type: string
+        idleTimeout:
+          description: New auto-hibernation idle timeout.
+          pattern: ^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,9})?s$
+          type: string
+        memory:
+          description: New primary-container memory request.
+          type: string
+        organizationId:
+          description: The ID of the organization.
+          type: string
+        pvcSize:
+          description: New workspace PVC size.
+          type: string
+        reboot:
+          description: Whether to restart an active workspace after applying the update.
+          type: boolean
+      required:
+        - organizationId
+        - id
+      type: object
     WorkspaceTemplate:
       description: |-
         WorkspaceTemplate represents a named preset of workspace creation

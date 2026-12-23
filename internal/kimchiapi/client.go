@@ -27,8 +27,10 @@ type Client struct {
 	apiKey    string
 	userAgent string
 
-	http *http.Client
-	api  *ClientWithResponses
+	http      *http.Client
+	writeHTTP *http.Client
+	api       *ClientWithResponses
+	writeAPI  *ClientWithResponses
 
 	retryBaseDelay time.Duration
 }
@@ -46,20 +48,32 @@ func New(baseURL, apiKey, version string) (*Client, error) {
 		},
 		retryBaseDelay: 200 * time.Millisecond,
 	}
+	c.writeHTTP = &http.Client{
+		Timeout:   workspaceRequestTimeout,
+		Transport: c.http.Transport,
+	}
 
-	api, err := NewClientWithResponses(baseURL,
-		WithHTTPClient(c.http),
-		WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
-			c.setHeaders(req)
-			return nil
-		}),
-	)
+	var err error
+	c.api, err = newGeneratedClient(baseURL, c.http, c.setHeaders)
 	if err != nil {
 		return nil, fmt.Errorf("create API client: %w", err)
 	}
-	c.api = api
+	c.writeAPI, err = newGeneratedClient(baseURL, c.writeHTTP, c.setHeaders)
+	if err != nil {
+		return nil, fmt.Errorf("create workspace write API client: %w", err)
+	}
 
 	return c, nil
+}
+
+func newGeneratedClient(baseURL string, httpClient *http.Client, setHeaders func(*http.Request)) (*ClientWithResponses, error) {
+	return NewClientWithResponses(baseURL,
+		WithHTTPClient(httpClient),
+		WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+			setHeaders(req)
+			return nil
+		}),
+	)
 }
 
 func (c *Client) setHeaders(req *http.Request) {

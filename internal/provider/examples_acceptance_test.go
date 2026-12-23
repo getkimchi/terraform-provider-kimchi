@@ -1,0 +1,68 @@
+package provider
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+)
+
+// terraformExampleTestSummary matches a test summary with at least one passed
+// run and no failed or skipped runs.
+var terraformExampleTestSummary = regexp.MustCompile(`Success! [1-9][0-9]* passed, 0 failed\.`)
+
+func TestAccExamples(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("acceptance test disabled")
+	}
+	t.Parallel()
+
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	examplesRoot := filepath.Join(root, "examples")
+	entries, err := os.ReadDir(examplesRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporaryRoot := t.TempDir()
+	fake := newFakeAPI(t, emptyOmitted)
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		t.Run(name, func(t *testing.T) {
+			exampleDir := filepath.Join(temporaryRoot, name)
+			source := filepath.Join(examplesRoot, name)
+			if err := os.CopyFS(exampleDir, os.DirFS(source)); err != nil {
+				t.Fatal(err)
+			}
+
+			cli := newTestTerraformCLI(t, exampleDir,
+				"KIMCHI_API_KEY=test-key",
+				"KIMCHI_ORGANIZATION_ID=org1",
+				"KIMCHI_API_URL="+fake.server.URL,
+			)
+			cli.mustRun("fmt", "-check", "-recursive")
+			cli.mustRun("validate", "-no-color")
+			output := cli.mustRun("test", "-no-color")
+			t.Logf("terraform test output:\n%s", output)
+			if !terraformExampleTestSummary.MatchString(output) {
+				t.Fatalf("terraform test output has no successful run summary:\n%s", output)
+			}
+		})
+	}
+
+	if count := fake.templateCount(); count != 0 {
+		t.Errorf("fake API still holds %d templates after the example tests", count)
+	}
+	fake.mu.Lock()
+	workspaceCount := len(fake.workspaces)
+	fake.mu.Unlock()
+	if workspaceCount != 0 {
+		t.Errorf("fake API still holds %d workspaces after the example tests", workspaceCount)
+	}
+}

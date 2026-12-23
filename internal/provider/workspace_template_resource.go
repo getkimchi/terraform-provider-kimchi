@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -14,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -100,7 +98,7 @@ func (r *workspaceTemplateResource) Schema(_ context.Context, _ resource.SchemaR
 					sameQuantityAsState{},
 				},
 			},
-			"packages": schema.SetAttribute{
+			"devkit_packages": schema.SetAttribute{
 				Description: "CLI tools to install, in [registry:]tool[@version] form. Sent to the API sorted.",
 				Optional:    true,
 				Computed:    true,
@@ -113,47 +111,7 @@ func (r *workspaceTemplateResource) Schema(_ context.Context, _ resource.SchemaR
 					emptySetAsNull{},
 				},
 			},
-			"network": schema.SingleNestedAttribute{
-				Description: "Outbound network policy. When omitted, workspaces use the organization's network policy.",
-				Optional:    true,
-				Attributes: map[string]schema.Attribute{
-					"default": schema.StringAttribute{
-						Description: "Default action: deny (only allowed destinations pass) or allow.",
-						Optional:    true,
-						Computed:    true,
-						Default:     stringdefault.StaticString("deny"),
-						Validators: []validator.String{
-							stringvalidator.OneOf("deny", "allow"),
-						},
-					},
-					"allowed": schema.SetAttribute{
-						Description: "Destinations to allow. Sent to the API sorted.",
-						Optional:    true,
-						Computed:    true,
-						ElementType: types.StringType,
-						Validators: []validator.Set{
-							setvalidator.SizeAtMost(100),
-							setvalidator.ValueStringsAre(stringValidator{summary: "Invalid allowed destination", validate: validateLowercase}),
-						},
-						PlanModifiers: []planmodifier.Set{
-							emptySetAsNull{},
-						},
-					},
-					"denied": schema.SetAttribute{
-						Description: "Destinations to deny. Sent to the API sorted.",
-						Optional:    true,
-						Computed:    true,
-						ElementType: types.StringType,
-						Validators: []validator.Set{
-							setvalidator.SizeAtMost(100),
-							setvalidator.ValueStringsAre(stringValidator{summary: "Invalid denied destination", validate: validateLowercase}),
-						},
-						PlanModifiers: []planmodifier.Set{
-							emptySetAsNull{},
-						},
-					},
-				},
-			},
+			"network": workspaceNetworkSchema(),
 			"startup_script": schema.StringAttribute{
 				Description: "Shell script executed at workspace boot. Stored byte for byte.",
 				Optional:    true,
@@ -352,24 +310,9 @@ func addAPIError(diags *diag.Diagnostics, action, name string, err error) {
 
 	switch apiErr.StatusCode {
 	case 400:
-		detail := apiErr.Message
-		if len(apiErr.FieldViolations) > 0 {
-			lines := []string{detail, "Field violations:"}
-			for _, violation := range apiErr.FieldViolations {
-				if violation.Field != "" {
-					lines = append(lines, fmt.Sprintf("- %s: %s", violation.Field, violation.Description))
-				} else {
-					lines = append(lines, "- "+violation.Description)
-				}
-			}
-			detail = strings.Join(lines, "\n")
-		}
-		diags.AddError("Kimchi API rejected the workspace template", detail)
+		addAPIBadRequest(diags, "Kimchi API rejected the workspace template", apiErr)
 	case 401:
-		diags.AddError(
-			"Kimchi API key was not accepted",
-			"The API key was not accepted by the Kimchi API. Check the api_key provider attribute or KIMCHI_API_KEY environment variable.",
-		)
+		addAPIUnauthorized(diags)
 	case 403:
 		if action == "create" {
 			diags.AddError(

@@ -1,8 +1,10 @@
 package provider
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -84,15 +86,20 @@ type fakeAPI struct {
 	t      *testing.T
 	server *httptest.Server
 
-	mu        sync.Mutex
-	templates map[string]*fakeTemplate
-	nextID    int
-	mode      emptyMode
-	orgs      []kimchiapi.Organization
-	apiKey    string
+	mu               sync.Mutex
+	templates        map[string]*fakeTemplate
+	workspaces       map[string]*fakeWorkspace
+	workspaceOptions fakeWorkspaceOptions
+	requests         []fakeRecordedRequest
+	nextID           int
+	nextWorkspaceID  int
+	mode             emptyMode
+	orgs             []kimchiapi.Organization
+	apiKey           string
 
 	listCalled           bool
 	failGetCount         int
+	templateReadErrors   []int
 	deleteReturns404     bool
 	forbidUpdate         bool
 	forbidDelete         bool
@@ -106,11 +113,20 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 	t.Helper()
 
 	f := &fakeAPI{
-		t:         t,
-		templates: map[string]*fakeTemplate{},
-		mode:      mode,
-		orgs:      []kimchiapi.Organization{{ID: "org1", Name: "Org One"}},
-		apiKey:    "test-key",
+		t:          t,
+		templates:  map[string]*fakeTemplate{},
+		workspaces: map[string]*fakeWorkspace{},
+		workspaceOptions: fakeWorkspaceOptions{
+			readErrors:           map[string][]int{},
+			statusScripts:        map[string][]string{},
+			patchErrors:          map[string][]int{},
+			patchRefusals:        map[string][]fakeWorkspacePatchRefusal{},
+			patchRefusalPending:  map[string]bool{},
+			betweenPatchAttempts: map[string]func(*fakeWorkspace){},
+		},
+		mode:   mode,
+		orgs:   []kimchiapi.Organization{{ID: "org1", Name: "Org One"}},
+		apiKey: "test-key",
 	}
 	f.server = httptest.NewServer(http.HandlerFunc(f.serveHTTP))
 	t.Cleanup(f.server.Close)
@@ -120,6 +136,20 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"message":%q}`, err.Error())
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	f.requests = append(f.requests, fakeRecordedRequest{
+		Method: r.Method,
+		Path:   r.URL.Path,
+		Query:  r.URL.RawQuery,
+		Body:   append([]byte(nil), body...),
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 
@@ -143,6 +173,10 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	rest := strings.TrimPrefix(r.URL.Path, base)
 	parts := strings.SplitN(rest, "/", 3)
+	if len(parts) >= 2 && parts[1] == "workspaces" {
+		f.serveWorkspaces(w, r, parts)
+		return
+	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {
 		w.WriteHeader(http.StatusNotFound)
 		fmt.Fprint(w, `{"message":"not found"}`)
@@ -207,7 +241,7 @@ func (f *fakeAPI) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	f.nextID++
-	id := fmt.Sprintf("tpl-%d", f.nextID)
+	id := fmt.Sprintf("00000000-0000-0000-0000-%012d", f.nextID)
 	template := templateFromRequest(id, &request)
 	f.normalizeQuantities(template)
 	f.templates[id] = template
@@ -217,6 +251,12 @@ func (f *fakeAPI) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakeAPI) get(w http.ResponseWriter, id string) {
+	if len(f.templateReadErrors) > 0 {
+		status := f.templateReadErrors[0]
+		f.templateReadErrors = f.templateReadErrors[1:]
+		fakeWorkspaceError(w, status, "injected template read failure")
+		return
+	}
 	if f.failGetCount > 0 {
 		f.failGetCount--
 		w.WriteHeader(http.StatusInternalServerError)

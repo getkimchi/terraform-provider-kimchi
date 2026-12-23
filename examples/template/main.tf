@@ -10,15 +10,27 @@ terraform {
 # exactly one organization) and KIMCHI_API_URL (optional).
 provider "kimchi" {}
 
+variable "name" {
+  description = "Name of the workspace template."
+  type        = string
+  default     = "backend"
+}
+
+variable "memory" {
+  description = "Memory for workspaces created from this template."
+  type        = string
+  default     = "8Gi"
+}
+
 resource "kimchi_workspace_template" "backend" {
-  name        = "backend"
+  name        = var.name
   description = "Backend services"
 
   cpu     = "4"
-  memory  = "8Gi"
+  memory  = var.memory
   storage = "20Gi"
 
-  packages = ["python@3.12.4", "node@22.11.0"]
+  devkit_packages = ["python@3.12", "node@24"]
 
   network = {
     default = "deny"
@@ -33,4 +45,9 @@ resource "kimchi_workspace_template" "backend" {
   }
 
   keep_deleted_for = "168h"
+}
+
+output "template_id" {
+  description = "ID of the workspace template."
+  value       = kimchi_workspace_template.backend.id
 }

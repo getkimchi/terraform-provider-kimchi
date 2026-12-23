@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -21,7 +21,7 @@ type workspaceTemplateModel struct {
 	CPU            quantityValue `tfsdk:"cpu"`
 	Memory         quantityValue `tfsdk:"memory"`
 	Storage        quantityValue `tfsdk:"storage"`
-	Packages       types.Set     `tfsdk:"packages"`
+	Packages       types.Set     `tfsdk:"devkit_packages"`
 	Network        types.Object  `tfsdk:"network"`
 	StartupScript  types.String  `tfsdk:"startup_script"`
 	Files          types.Map     `tfsdk:"files"`
@@ -68,7 +68,7 @@ func apiTemplateFromModel(ctx context.Context, model *workspaceTemplateModel) (k
 	if !model.Packages.IsNull() && !model.Packages.IsUnknown() {
 		packages := []string{}
 		diags.Append(model.Packages.ElementsAs(ctx, &packages, false)...)
-		sort.Strings(packages)
+		slices.Sort(packages)
 		spec.Dependencies = &packages
 	}
 
@@ -127,13 +127,13 @@ func networkToAPI(ctx context.Context, object types.Object) (*kimchiapi.EgressPo
 	if !network.Allowed.IsNull() && !network.Allowed.IsUnknown() {
 		allowed := []string{}
 		diags.Append(network.Allowed.ElementsAs(ctx, &allowed, false)...)
-		sort.Strings(allowed)
+		slices.Sort(allowed)
 		egress.Allowed = &allowed
 	}
 	if !network.Denied.IsNull() && !network.Denied.IsUnknown() {
 		denied := []string{}
 		diags.Append(network.Denied.ElementsAs(ctx, &denied, false)...)
-		sort.Strings(denied)
+		slices.Sort(denied)
 		egress.Denied = &denied
 	}
 

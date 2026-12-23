@@ -17,6 +17,26 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for WorkspaceStatus.
+const (
+	ACTIVE            WorkspaceStatus = "ACTIVE"
+	ARCHIVED          WorkspaceStatus = "ARCHIVED"
+	DELETING          WorkspaceStatus = "DELETING"
+	FAILED            WorkspaceStatus = "FAILED"
+	INITIALIZING      WorkspaceStatus = "INITIALIZING"
+	STATUSUNSPECIFIED WorkspaceStatus = "STATUS_UNSPECIFIED"
+	SUSPENDED         WorkspaceStatus = "SUSPENDED"
+	TERMINATED        WorkspaceStatus = "TERMINATED"
+	UNKNOWN           WorkspaceStatus = "UNKNOWN"
+)
+
+// Defines values for WorkspacesAPIDeleteWorkspaceParamsDeleteOption.
+const (
+	ARCHIVE                 WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "ARCHIVE"
+	DELETEOPTIONUNSPECIFIED WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "DELETE_OPTION_UNSPECIFIED"
+	IMMEDIATEDELETE         WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "IMMEDIATE_DELETE"
+)
+
 // EgressPolicy EgressPolicy describes the outbound network policy enforced by the in-pod
 //
 //	sidekick proxy: when deny_by_default is true, only `allowed` destinations
@@ -110,6 +130,60 @@ type TemplateSpec struct {
 	Resources *WorkspaceResources `json:"resources,omitempty"`
 }
 
+// UpdateWorkspaceRequest Request message for updating mutable workspace configuration.
+type UpdateWorkspaceRequest struct {
+	// Cpu New primary-container CPU request.
+	Cpu *string `json:"cpu,omitempty"`
+
+	// EgressPolicy Replacement egress policy.
+	EgressPolicy *EgressPolicy `json:"egressPolicy,omitempty"`
+
+	// Id The ID of the workspace.
+	Id string `json:"id"`
+
+	// IdleTimeout New auto-hibernation idle timeout.
+	IdleTimeout *string `json:"idleTimeout,omitempty"`
+
+	// Memory New primary-container memory request.
+	Memory *string `json:"memory,omitempty"`
+
+	// OrganizationId The ID of the organization.
+	OrganizationId string `json:"organizationId"`
+
+	// PvcSize New workspace PVC size.
+	PvcSize *string `json:"pvcSize,omitempty"`
+
+	// Reboot Whether to restart an active workspace after applying the update.
+	Reboot *bool `json:"reboot,omitempty"`
+}
+
+// Workspace Workspace represents a sandbox workspace.
+type Workspace struct {
+	// Description The description of the workspace.
+	Description *string `json:"description,omitempty"`
+
+	// Id The ID of the workspace.
+	Id *string `json:"id,omitempty"`
+
+	// IdleTimeout Per-workspace auto-hibernation timeout in seconds.
+	IdleTimeout *string `json:"idleTimeout,omitempty"`
+
+	// Spec Only resolved resource values are populated on output.
+	Spec *WorkspaceSpec `json:"spec,omitempty"`
+
+	// Status Status of the workspace.
+	Status *WorkspaceStatus `json:"status,omitempty"`
+
+	// TemplateId The ID of the workspace template used at creation time.
+	TemplateId *string `json:"templateId,omitempty"`
+
+	// Uri URI for accessing the workspace via websocket.
+	Uri *string `json:"uri,omitempty"`
+}
+
+// WorkspaceStatus Status of the workspace.
+type WorkspaceStatus string
+
 // WorkspaceResources WorkspaceResources carries workspace resource requests as Kubernetes
 //
 //	quantity strings (e.g. "500m", "1Gi"). Values must be positive.
@@ -122,6 +196,12 @@ type WorkspaceResources struct {
 
 	// PvcSize Workspace PVC size, e.g. "20Gi".
 	PvcSize *string `json:"pvcSize,omitempty"`
+}
+
+// WorkspaceSpec Create-time workspace parameters; output contains only resources.
+type WorkspaceSpec struct {
+	// Resources Resolved resource requests.
+	Resources *WorkspaceResources `json:"resources,omitempty"`
 }
 
 // WorkspaceTemplate WorkspaceTemplate represents a named preset of workspace creation
@@ -163,11 +243,29 @@ type WorkspaceTemplate struct {
 	UpdatedBy *string `json:"updatedBy,omitempty"`
 }
 
+// WorkspacesAPIDeleteWorkspaceParams defines parameters for WorkspacesAPIDeleteWorkspace.
+type WorkspacesAPIDeleteWorkspaceParams struct {
+	// DeleteOption IMMEDIATE_DELETE bypasses archival and immediately deletes the workspace.
+	DeleteOption *WorkspacesAPIDeleteWorkspaceParamsDeleteOption `form:"deleteOption,omitempty" json:"deleteOption,omitempty"`
+}
+
+// WorkspacesAPIDeleteWorkspaceParamsDeleteOption defines parameters for WorkspacesAPIDeleteWorkspace.
+type WorkspacesAPIDeleteWorkspaceParamsDeleteOption string
+
 // WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody defines body for WorkspaceTemplatesAPICreateWorkspaceTemplate for application/json ContentType.
 type WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody = WorkspaceTemplate
 
 // WorkspaceTemplatesAPIUpdateWorkspaceTemplateJSONRequestBody defines body for WorkspaceTemplatesAPIUpdateWorkspaceTemplate for application/json ContentType.
 type WorkspaceTemplatesAPIUpdateWorkspaceTemplateJSONRequestBody = WorkspaceTemplate
+
+// WorkspacesAPICreateWorkspaceJSONRequestBody defines body for WorkspacesAPICreateWorkspace for application/json ContentType.
+type WorkspacesAPICreateWorkspaceJSONRequestBody = Workspace
+
+// WorkspacesAPIUpdateWorkspaceJSONRequestBody defines body for WorkspacesAPIUpdateWorkspace for application/json ContentType.
+type WorkspacesAPIUpdateWorkspaceJSONRequestBody = UpdateWorkspaceRequest
+
+// WorkspacesAPIUpsertWorkspaceJSONRequestBody defines body for WorkspacesAPIUpsertWorkspace for application/json ContentType.
+type WorkspacesAPIUpsertWorkspaceJSONRequestBody = Workspace
 
 // Getter for additional properties for GoogleProtobufAny. Returns the specified
 // element and whether it was found
@@ -325,6 +423,27 @@ type ClientInterface interface {
 	WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	WorkspaceTemplatesAPIUpdateWorkspaceTemplate(ctx context.Context, organizationId string, id string, body WorkspaceTemplatesAPIUpdateWorkspaceTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspacesAPICreateWorkspaceWithBody request with any body
+	WorkspacesAPICreateWorkspaceWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	WorkspacesAPICreateWorkspace(ctx context.Context, organizationId string, body WorkspacesAPICreateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspacesAPIDeleteWorkspace request
+	WorkspacesAPIDeleteWorkspace(ctx context.Context, organizationId string, id string, params *WorkspacesAPIDeleteWorkspaceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspacesAPIGetWorkspace request
+	WorkspacesAPIGetWorkspace(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspacesAPIUpdateWorkspaceWithBody request with any body
+	WorkspacesAPIUpdateWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	WorkspacesAPIUpdateWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpdateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspacesAPIUpsertWorkspaceWithBody request with any body
+	WorkspacesAPIUpsertWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	WorkspacesAPIUpsertWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 func (c *APIClient) WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -389,6 +508,102 @@ func (c *APIClient) WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithBody(ctx con
 
 func (c *APIClient) WorkspaceTemplatesAPIUpdateWorkspaceTemplate(ctx context.Context, organizationId string, id string, body WorkspaceTemplatesAPIUpdateWorkspaceTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWorkspaceTemplatesAPIUpdateWorkspaceTemplateRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPICreateWorkspaceWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPICreateWorkspaceRequestWithBody(c.Server, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPICreateWorkspace(ctx context.Context, organizationId string, body WorkspacesAPICreateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPICreateWorkspaceRequest(c.Server, organizationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIDeleteWorkspace(ctx context.Context, organizationId string, id string, params *WorkspacesAPIDeleteWorkspaceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIDeleteWorkspaceRequest(c.Server, organizationId, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIGetWorkspace(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIGetWorkspaceRequest(c.Server, organizationId, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIUpdateWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIUpdateWorkspaceRequestWithBody(c.Server, organizationId, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIUpdateWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpdateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIUpdateWorkspaceRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIUpsertWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIUpsertWorkspaceRequestWithBody(c.Server, organizationId, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspacesAPIUpsertWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspacesAPIUpsertWorkspaceRequest(c.Server, organizationId, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -582,6 +797,265 @@ func NewWorkspaceTemplatesAPIUpdateWorkspaceTemplateRequestWithBody(server strin
 	return req, nil
 }
 
+// NewWorkspacesAPICreateWorkspaceRequest calls the generic WorkspacesAPICreateWorkspace builder with application/json body
+func NewWorkspacesAPICreateWorkspaceRequest(server string, organizationId string, body WorkspacesAPICreateWorkspaceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWorkspacesAPICreateWorkspaceRequestWithBody(server, organizationId, "application/json", bodyReader)
+}
+
+// NewWorkspacesAPICreateWorkspaceRequestWithBody generates requests for WorkspacesAPICreateWorkspace with any type of body
+func NewWorkspacesAPICreateWorkspaceRequestWithBody(server string, organizationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspaces", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWorkspacesAPIDeleteWorkspaceRequest generates requests for WorkspacesAPIDeleteWorkspace
+func NewWorkspacesAPIDeleteWorkspaceRequest(server string, organizationId string, id string, params *WorkspacesAPIDeleteWorkspaceParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspaces/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.DeleteOption != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "deleteOption", runtime.ParamLocationQuery, *params.DeleteOption); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWorkspacesAPIGetWorkspaceRequest generates requests for WorkspacesAPIGetWorkspace
+func NewWorkspacesAPIGetWorkspaceRequest(server string, organizationId string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspaces/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWorkspacesAPIUpdateWorkspaceRequest calls the generic WorkspacesAPIUpdateWorkspace builder with application/json body
+func NewWorkspacesAPIUpdateWorkspaceRequest(server string, organizationId string, id string, body WorkspacesAPIUpdateWorkspaceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWorkspacesAPIUpdateWorkspaceRequestWithBody(server, organizationId, id, "application/json", bodyReader)
+}
+
+// NewWorkspacesAPIUpdateWorkspaceRequestWithBody generates requests for WorkspacesAPIUpdateWorkspace with any type of body
+func NewWorkspacesAPIUpdateWorkspaceRequestWithBody(server string, organizationId string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspaces/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWorkspacesAPIUpsertWorkspaceRequest calls the generic WorkspacesAPIUpsertWorkspace builder with application/json body
+func NewWorkspacesAPIUpsertWorkspaceRequest(server string, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWorkspacesAPIUpsertWorkspaceRequestWithBody(server, organizationId, id, "application/json", bodyReader)
+}
+
+// NewWorkspacesAPIUpsertWorkspaceRequestWithBody generates requests for WorkspacesAPIUpsertWorkspace with any type of body
+func NewWorkspacesAPIUpsertWorkspaceRequestWithBody(server string, organizationId string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspaces/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *APIClient) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -640,6 +1114,27 @@ type ClientWithResponsesInterface interface {
 	WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPIUpdateWorkspaceTemplateResponse, error)
 
 	WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithResponse(ctx context.Context, organizationId string, id string, body WorkspaceTemplatesAPIUpdateWorkspaceTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPIUpdateWorkspaceTemplateResponse, error)
+
+	// WorkspacesAPICreateWorkspaceWithBodyWithResponse request with any body
+	WorkspacesAPICreateWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPICreateWorkspaceResponse, error)
+
+	WorkspacesAPICreateWorkspaceWithResponse(ctx context.Context, organizationId string, body WorkspacesAPICreateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPICreateWorkspaceResponse, error)
+
+	// WorkspacesAPIDeleteWorkspaceWithResponse request
+	WorkspacesAPIDeleteWorkspaceWithResponse(ctx context.Context, organizationId string, id string, params *WorkspacesAPIDeleteWorkspaceParams, reqEditors ...RequestEditorFn) (*WorkspacesAPIDeleteWorkspaceResponse, error)
+
+	// WorkspacesAPIGetWorkspaceWithResponse request
+	WorkspacesAPIGetWorkspaceWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*WorkspacesAPIGetWorkspaceResponse, error)
+
+	// WorkspacesAPIUpdateWorkspaceWithBodyWithResponse request with any body
+	WorkspacesAPIUpdateWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpdateWorkspaceResponse, error)
+
+	WorkspacesAPIUpdateWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpdateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpdateWorkspaceResponse, error)
+
+	// WorkspacesAPIUpsertWorkspaceWithBodyWithResponse request with any body
+	WorkspacesAPIUpsertWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
+
+	WorkspacesAPIUpsertWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
 }
 
 type WorkspaceTemplatesAPICreateWorkspaceTemplateResponse struct {
@@ -733,6 +1228,120 @@ func (r WorkspaceTemplatesAPIUpdateWorkspaceTemplateResponse) StatusCode() int {
 	return 0
 }
 
+type WorkspacesAPICreateWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Workspace
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspacesAPICreateWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspacesAPICreateWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspacesAPIDeleteWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspacesAPIDeleteWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspacesAPIDeleteWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspacesAPIGetWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Workspace
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspacesAPIGetWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspacesAPIGetWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspacesAPIUpdateWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Workspace
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspacesAPIUpdateWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspacesAPIUpdateWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspacesAPIUpsertWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Workspace
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspacesAPIUpsertWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspacesAPIUpsertWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 // WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse request with arbitrary body returning *WorkspaceTemplatesAPICreateWorkspaceTemplateResponse
 func (c *ClientWithResponses) WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPICreateWorkspaceTemplateResponse, error) {
 	rsp, err := c.WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx, organizationId, contentType, body, reqEditors...)
@@ -783,6 +1392,75 @@ func (c *ClientWithResponses) WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithRe
 		return nil, err
 	}
 	return ParseWorkspaceTemplatesAPIUpdateWorkspaceTemplateResponse(rsp)
+}
+
+// WorkspacesAPICreateWorkspaceWithBodyWithResponse request with arbitrary body returning *WorkspacesAPICreateWorkspaceResponse
+func (c *ClientWithResponses) WorkspacesAPICreateWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPICreateWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPICreateWorkspaceWithBody(ctx, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPICreateWorkspaceResponse(rsp)
+}
+
+func (c *ClientWithResponses) WorkspacesAPICreateWorkspaceWithResponse(ctx context.Context, organizationId string, body WorkspacesAPICreateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPICreateWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPICreateWorkspace(ctx, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPICreateWorkspaceResponse(rsp)
+}
+
+// WorkspacesAPIDeleteWorkspaceWithResponse request returning *WorkspacesAPIDeleteWorkspaceResponse
+func (c *ClientWithResponses) WorkspacesAPIDeleteWorkspaceWithResponse(ctx context.Context, organizationId string, id string, params *WorkspacesAPIDeleteWorkspaceParams, reqEditors ...RequestEditorFn) (*WorkspacesAPIDeleteWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIDeleteWorkspace(ctx, organizationId, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIDeleteWorkspaceResponse(rsp)
+}
+
+// WorkspacesAPIGetWorkspaceWithResponse request returning *WorkspacesAPIGetWorkspaceResponse
+func (c *ClientWithResponses) WorkspacesAPIGetWorkspaceWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*WorkspacesAPIGetWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIGetWorkspace(ctx, organizationId, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIGetWorkspaceResponse(rsp)
+}
+
+// WorkspacesAPIUpdateWorkspaceWithBodyWithResponse request with arbitrary body returning *WorkspacesAPIUpdateWorkspaceResponse
+func (c *ClientWithResponses) WorkspacesAPIUpdateWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpdateWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIUpdateWorkspaceWithBody(ctx, organizationId, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIUpdateWorkspaceResponse(rsp)
+}
+
+func (c *ClientWithResponses) WorkspacesAPIUpdateWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpdateWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpdateWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIUpdateWorkspace(ctx, organizationId, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIUpdateWorkspaceResponse(rsp)
+}
+
+// WorkspacesAPIUpsertWorkspaceWithBodyWithResponse request with arbitrary body returning *WorkspacesAPIUpsertWorkspaceResponse
+func (c *ClientWithResponses) WorkspacesAPIUpsertWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIUpsertWorkspaceWithBody(ctx, organizationId, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIUpsertWorkspaceResponse(rsp)
+}
+
+func (c *ClientWithResponses) WorkspacesAPIUpsertWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error) {
+	rsp, err := c.WorkspacesAPIUpsertWorkspace(ctx, organizationId, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspacesAPIUpsertWorkspaceResponse(rsp)
 }
 
 // ParseWorkspaceTemplatesAPICreateWorkspaceTemplateResponse parses an HTTP response from a WorkspaceTemplatesAPICreateWorkspaceTemplateWithResponse call
@@ -893,6 +1571,164 @@ func ParseWorkspaceTemplatesAPIUpdateWorkspaceTemplateResponse(rsp *http.Respons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest WorkspaceTemplate
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspacesAPICreateWorkspaceResponse parses an HTTP response from a WorkspacesAPICreateWorkspaceWithResponse call
+func ParseWorkspacesAPICreateWorkspaceResponse(rsp *http.Response) (*WorkspacesAPICreateWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspacesAPICreateWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workspace
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspacesAPIDeleteWorkspaceResponse parses an HTTP response from a WorkspacesAPIDeleteWorkspaceWithResponse call
+func ParseWorkspacesAPIDeleteWorkspaceResponse(rsp *http.Response) (*WorkspacesAPIDeleteWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspacesAPIDeleteWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspacesAPIGetWorkspaceResponse parses an HTTP response from a WorkspacesAPIGetWorkspaceWithResponse call
+func ParseWorkspacesAPIGetWorkspaceResponse(rsp *http.Response) (*WorkspacesAPIGetWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspacesAPIGetWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workspace
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspacesAPIUpdateWorkspaceResponse parses an HTTP response from a WorkspacesAPIUpdateWorkspaceWithResponse call
+func ParseWorkspacesAPIUpdateWorkspaceResponse(rsp *http.Response) (*WorkspacesAPIUpdateWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspacesAPIUpdateWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workspace
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspacesAPIUpsertWorkspaceResponse parses an HTTP response from a WorkspacesAPIUpsertWorkspaceWithResponse call
+func ParseWorkspacesAPIUpsertWorkspaceResponse(rsp *http.Response) (*WorkspacesAPIUpsertWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspacesAPIUpsertWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workspace
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
