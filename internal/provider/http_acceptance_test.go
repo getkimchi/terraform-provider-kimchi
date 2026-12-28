@@ -19,7 +19,7 @@ func TestAccWorkspaceTemplate_RedirectIsErrorAndDoesNotForwardKey(t *testing.T) 
 			t.Errorf("redirected request received API key %q", key)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"id":"tpl-1","name":"redirect"}`)
+		_, _ = fmt.Fprint(w, `{"id":"tpl-1","name":"redirect"}`)
 	}))
 	defer target.Close()
 

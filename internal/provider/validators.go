@@ -119,7 +119,7 @@ func validateMaxBytes(max int) func(string) error {
 func validateAPIURL(value string) error {
 	u, err := url.Parse(value)
 	if err != nil {
-		return fmt.Errorf("must be a valid URL: %v", err)
+		return fmt.Errorf("must be a valid URL: %w", err)
 	}
 	if u.Scheme != "https" && u.Scheme != "http" {
 		return fmt.Errorf("must use https (http is only allowed for localhost, 127.0.0.1 and [::1])")

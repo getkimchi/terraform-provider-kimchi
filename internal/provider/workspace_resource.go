@@ -49,8 +49,7 @@ func (r *workspaceResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *workspaceResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	network := workspaceNetworkSchema()
-	network.Description = "Outbound network rules in the template's form. When omitted, Terraform does not manage them."
-	network.Computed = true
+	network.Description = "Outbound network rules in the template's form. When removed, the workspace gets the template's current rules."
 	resp.Schema = schema.Schema{
 		Description: "A cloud workspace that follows its template's size and network rules in place.",
 		Attributes: map[string]schema.Attribute{
@@ -358,6 +357,21 @@ func (r *workspaceResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
+	var removedNetwork *kimchiapi.EgressPolicy
+	if workspaceNetworkRemoval(plan, state) {
+		template, _ := workspaceTemplateFromObject(plan.Template)
+		currentTemplate, readErr := r.client.GetWorkspaceTemplate(ctx, r.organizationID, template.ID.ValueString())
+		if readErr != nil {
+			if workspaceErrorStatus(readErr) == http.StatusNotFound {
+				resp.Diagnostics.AddAttributeError(path.Root("template").AtName("network"), "Cannot update the network rules", "The template no longer exists, so Terraform cannot read its network rules. Terraform changed nothing on this workspace. Set `template.network` explicitly on this workspace.")
+			} else {
+				addWorkspaceTemplateReadError(&resp.Diagnostics, readErr)
+			}
+			return
+		}
+		removedNetwork = templateNetworkPolicy(currentTemplate)
+	}
+
 	// Persist each successful write so a later refusal cannot undo it in state.
 	if changes.name {
 		_, err = r.client.RenameWorkspace(ctx, r.organizationID, state.ID.ValueString(), plan.Name.ValueString())
@@ -378,7 +392,7 @@ func (r *workspaceResource) Update(ctx context.Context, req resource.UpdateReque
 
 	if len(restartAttributes) > 0 {
 		var patched bool
-		restart, patched = r.patchWorkspace(ctx, &resp.Diagnostics, plan, state, current)
+		restart, patched = r.patchWorkspace(ctx, &resp.Diagnostics, plan, state, current, removedNetwork)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -423,7 +437,7 @@ func (r *workspaceResource) Update(ctx context.Context, req resource.UpdateReque
 // decision is made again, and allow_restart is checked again. The results say
 // whether the workspace restarts and whether a PATCH was accepted. Both are
 // false when nothing is left to change.
-func (r *workspaceResource) patchWorkspace(ctx context.Context, diags *diag.Diagnostics, plan, state workspaceModel, current *kimchiapi.Workspace) (restart, patched bool) {
+func (r *workspaceResource) patchWorkspace(ctx context.Context, diags *diag.Diagnostics, plan, state workspaceModel, current *kimchiapi.Workspace, removedNetwork *kimchiapi.EgressPolicy) (restart, patched bool) {
 	id := state.ID.ValueString()
 	for attempt := 1; ; attempt++ {
 		changes := workspaceAPIChanges(ctx, plan, state, current)
@@ -436,7 +450,7 @@ func (r *workspaceResource) patchWorkspace(ctx context.Context, diags *diag.Diag
 			diags.AddError("Workspace restart required", fmt.Sprintf(workspaceRestartRetryExplanation, strings.Join(restartAttributes, ", ")))
 			return false, false
 		}
-		update, buildDiags := buildWorkspacePatch(ctx, r.organizationID, id, plan, changes, needsRestart)
+		update, buildDiags := buildWorkspacePatch(ctx, r.organizationID, id, plan, changes, needsRestart, removedNetwork)
 		diags.Append(buildDiags...)
 		if buildDiags.HasError() {
 			return false, false
@@ -503,7 +517,21 @@ func workspaceIdleTimeoutUpdateFollowUp(sent *string, state workspaceModel) stri
 	return fmt.Sprintf("This update also changes idle_timeout. Kimchi may not accept a new idle timeout for an existing workspace. Set idle_timeout back to %q, or remove it, and apply again to make the other changes.", state.IdleTimeout.ValueString())
 }
 
-func buildWorkspacePatch(ctx context.Context, organizationID, id string, plan workspaceModel, changes workspacePlanChange, restart bool) (kimchiapi.UpdateWorkspaceRequest, diag.Diagnostics) {
+// templateNetworkPolicy returns the template's current rules. An absent policy
+// denies all egress; an allow-by-default policy is preserved unchanged.
+func templateNetworkPolicy(template *kimchiapi.WorkspaceTemplate) *kimchiapi.EgressPolicy {
+	var policy *kimchiapi.EgressPolicy
+	if template.Spec != nil {
+		policy = template.Spec.EgressPolicy
+	}
+	if emptyNetworkPolicy(policy) {
+		deny := true
+		return &kimchiapi.EgressPolicy{DenyByDefault: &deny}
+	}
+	return policy
+}
+
+func buildWorkspacePatch(ctx context.Context, organizationID, id string, plan workspaceModel, changes workspacePlanChange, restart bool, removedNetwork *kimchiapi.EgressPolicy) (kimchiapi.UpdateWorkspaceRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	update := kimchiapi.UpdateWorkspaceRequest{OrganizationId: organizationID, Id: id}
 	template, _ := workspaceTemplateFromObject(plan.Template)
@@ -517,10 +545,14 @@ func buildWorkspacePatch(ctx context.Context, organizationID, id string, plan wo
 		update.PvcSize = template.Storage.ValueStringPointer()
 	}
 	if changes.network {
-		egress, networkDiags := networkToAPI(ctx, template.Network)
-		diags.Append(networkDiags...)
-		if networkDiags.HasError() {
-			return update, diags
+		egress := removedNetwork
+		if !template.Network.IsNull() {
+			var networkDiags diag.Diagnostics
+			egress, networkDiags = networkToAPI(ctx, template.Network)
+			diags.Append(networkDiags...)
+			if networkDiags.HasError() {
+				return update, diags
+			}
 		}
 		empty := []string{}
 		if egress.Allowed == nil {
@@ -583,7 +615,7 @@ func (r *workspaceResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 	if workspaceErrorStatus(err) == http.StatusForbidden {
-		resp.Diagnostics.AddError("Not allowed to delete this workspace", "Only the person who created the workspace or an organization owner can delete it.")
+		resp.Diagnostics.AddError("Not allowed to delete this workspace", forbiddenExistingResourceDetail("workspace", "delete"))
 		return
 	}
 	if !unclearWorkspaceWrite(err) || ctx.Err() != nil {

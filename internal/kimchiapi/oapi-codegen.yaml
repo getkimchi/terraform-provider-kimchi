@@ -4,3 +4,16 @@ generate:
   client: true
 output-options:
   client-type-name: APIClient
+  overlay:
+    path: overlay.yaml
+    strict: false
+  include-operation-ids:
+    - WorkspaceTemplatesAPI_CreateWorkspaceTemplate
+    - WorkspaceTemplatesAPI_GetWorkspaceTemplate
+    - WorkspaceTemplatesAPI_UpdateWorkspaceTemplate
+    - WorkspaceTemplatesAPI_DeleteWorkspaceTemplate
+    - WorkspacesAPI_CreateWorkspace
+    - WorkspacesAPI_GetWorkspace
+    - WorkspacesAPI_UpdateWorkspace
+    - WorkspacesAPI_UpsertWorkspace
+    - WorkspacesAPI_DeleteWorkspace

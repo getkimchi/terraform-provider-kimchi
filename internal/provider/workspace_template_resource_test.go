@@ -93,11 +93,11 @@ func testAccImportStateIDFunc(resourceName string) resource.ImportStateIdFunc {
 	}
 }
 
-func testCheckFakeTemplate(fake *fakeAPI, id string, check func(*fakeTemplate) error) resource.TestCheckFunc {
+func testCheckFakeTemplate(fake *fakeAPI, check func(*fakeTemplate) error) resource.TestCheckFunc {
 	return func(*terraform.State) error {
-		template := fake.getTemplate(id)
+		template := fake.getTemplate("00000000-0000-0000-0000-000000000001")
 		if template == nil {
-			return fmt.Errorf("template %s not found in fake API", id)
+			return fmt.Errorf("template %s not found in fake API", "00000000-0000-0000-0000-000000000001")
 		}
 		return check(template)
 	}
@@ -159,7 +159,7 @@ resource "kimchi_workspace_template" "test" {
 							resource.TestCheckResourceAttr(testResourceAddress, "files.%", "1"),
 							resource.TestCheckResourceAttr(testResourceAddress, "files..config/tool.toml", "a = 1\n"),
 							resource.TestCheckResourceAttr(testResourceAddress, "keep_deleted_for", "168h"),
-							testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+							testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 								if template.KeepDeletedFor != "604800s" {
 									return fmt.Errorf("archiveRetention = %q", template.KeepDeletedFor)
 								}
@@ -211,7 +211,7 @@ resource "kimchi_workspace_template" "test" {
 							resource.TestCheckResourceAttr(testResourceAddress, "startup_script", ""),
 							resource.TestCheckResourceAttr(testResourceAddress, "files.%", "0"),
 							resource.TestCheckResourceAttr(testResourceAddress, "keep_deleted_for", "0s"),
-							testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+							testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 								if template.KeepDeletedFor != "0s" {
 									return fmt.Errorf("archiveRetention = %q", template.KeepDeletedFor)
 								}
@@ -295,7 +295,7 @@ resource "kimchi_workspace_template" "test" {
 				Config: config("168h0m0s"),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testResourceAddress, "keep_deleted_for", "168h0m0s"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.KeepDeletedFor != "604800s" {
 							return fmt.Errorf("archiveRetention = %q", template.KeepDeletedFor)
 						}
@@ -307,7 +307,7 @@ resource "kimchi_workspace_template" "test" {
 				Config: config("240h"),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testResourceAddress, "keep_deleted_for", "240h"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.KeepDeletedFor != "864000s" {
 							return fmt.Errorf("archiveRetention = %q", template.KeepDeletedFor)
 						}
@@ -319,7 +319,7 @@ resource "kimchi_workspace_template" "test" {
 				Config: config("0s"),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testResourceAddress, "keep_deleted_for", "0s"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.KeepDeletedFor != "0s" {
 							return fmt.Errorf("archiveRetention = %q", template.KeepDeletedFor)
 						}
@@ -388,7 +388,7 @@ resource "kimchi_workspace_template" "test" {
 					resource.TestCheckNoResourceAttr(testResourceAddress, "startup_script"),
 					resource.TestCheckNoResourceAttr(testResourceAddress, "files"),
 					resource.TestCheckNoResourceAttr(testResourceAddress, "keep_deleted_for"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.Description != "" || template.CPU != "" || template.Memory != "" || template.Storage != "" ||
 							len(template.Packages) != 0 || template.Network != nil || template.StartupScript != "" ||
 							len(template.Files) != 0 || template.KeepDeletedFor != "" {
@@ -447,7 +447,7 @@ resource "kimchi_workspace_template" "test" {
 						}
 						return nil
 					}),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.Description != "two" || template.CPU != "4" || template.Network == nil || template.Network.DenyByDefault {
 							return fmt.Errorf("template not updated: %#v", template)
 						}
@@ -722,7 +722,7 @@ resource "kimchi_workspace_template" "test" {
 					fake.setForbidUpdate(true)
 				},
 				Config:      config("two"),
-				ExpectError: regexp.MustCompile(`(?s)Only the person or service account.*organization owner.*another organization`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to change this workspace template.*Only the person or service account.*can change it.*lower[[:space:]]+role.*another organization.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
 			},
 		},
 	})
@@ -748,7 +748,7 @@ resource "kimchi_workspace_template" "test" {
 				},
 				Config:      config,
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`(?s)Only the person or service account.*organization owner`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to delete this workspace template.*Only the person or service account.*can delete it.*lower[[:space:]]+role.*another organization.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
 			},
 			{
 				PreConfig: func() {
@@ -835,7 +835,7 @@ resource "kimchi_workspace_template" "test" {
 		Steps: []resource.TestStep{
 			{
 				Config:      config,
-				ExpectError: regexp.MustCompile(`(?s)One \(id org1\).*Two \(id org2\).*organization_id`),
+				ExpectError: regexp.MustCompile(`(?s)organization_id.*One \(id org1\).*Two \(id org2\)`),
 			},
 		},
 	})
@@ -932,7 +932,7 @@ resource "kimchi_workspace_template" "test" {
   }`),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testResourceAddress, "network.default", "allow"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.Network == nil || template.Network.DenyByDefault {
 							return fmt.Errorf("network = %#v, want denyByDefault false", template.Network)
 						}
@@ -944,7 +944,7 @@ resource "kimchi_workspace_template" "test" {
 				Config: config(`network = {}`),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testResourceAddress, "network.default", "deny"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.Network == nil || !template.Network.DenyByDefault {
 							return fmt.Errorf("network = %#v, want denyByDefault true", template.Network)
 						}
@@ -956,7 +956,7 @@ resource "kimchi_workspace_template" "test" {
 				Config: config(""),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckNoResourceAttr(testResourceAddress, "network"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.Network != nil {
 							return fmt.Errorf("network = %#v, want nil", template.Network)
 						}

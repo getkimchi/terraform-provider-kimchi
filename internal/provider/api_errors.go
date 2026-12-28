@@ -11,6 +11,16 @@ import (
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
 
+const serviceAccountRoleHint = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer, and Owner is enough."
+
+func forbiddenExistingResourceDetail(resourceType, action string) string {
+	return fmt.Sprintf("Only the person or service account that created the %s, or an organization owner, can %s it. The API key belongs to someone else with a lower role, or to another organization. %s", resourceType, action, serviceAccountRoleHint)
+}
+
+func forbiddenCreateDetail(resourceType string) string {
+	return fmt.Sprintf("The role of the API key may not allow it to create %s. %s", resourceType, serviceAccountRoleHint)
+}
+
 func addAPIBadRequest(diags *diag.Diagnostics, summary string, apiErr *kimchiapi.APIError) {
 	diags.AddError(summary, apiBadRequestDetail(apiErr))
 }
@@ -67,7 +77,7 @@ func addWorkspaceTemplateReadError(diags *diag.Diagnostics, err error) {
 		diags.AddError("Workspace template not found", "The template with this ID does not exist in this organization.")
 		return
 	}
-	diags.AddError("Unable to read workspace template", fmt.Sprintf("Terraform could not read the template before creating the workspace: %v", err))
+	diags.AddError("Unable to read workspace template", fmt.Sprintf("Terraform could not read the template: %v", err))
 }
 
 func addWorkspaceUnclearCreateError(diags *diag.Diagnostics, name string, err error) {
@@ -85,7 +95,7 @@ func addWorkspaceCreateError(diags *diag.Diagnostics, name string, err error) {
 	case apiErr.StatusCode == http.StatusTooManyRequests:
 		addWorkspaceLimitError(diags, apiErr)
 	case apiErr.StatusCode == http.StatusForbidden:
-		diags.AddError("Not allowed to create a workspace", "The API key is not allowed to create workspaces in this organization.")
+		diags.AddError("Not allowed to create a workspace", forbiddenCreateDetail("workspaces"))
 	default:
 		addWorkspaceAPIError(diags, "create", name, err)
 	}
@@ -107,7 +117,7 @@ func addWorkspaceUpdateError(diags *diag.Diagnostics, err error, followUp string
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
 		case http.StatusForbidden:
-			diags.AddError("Not allowed to change this workspace", "Only the person who created the workspace or an organization owner can change it.")
+			diags.AddError("Not allowed to change this workspace", forbiddenExistingResourceDetail("workspace", "change"))
 			return
 		case http.StatusTooManyRequests:
 			addWorkspaceLimitError(diags, apiErr)
@@ -140,7 +150,10 @@ func addWorkspaceAPIError(diags *diag.Diagnostics, action, name string, err erro
 	case http.StatusUnauthorized:
 		addAPIUnauthorized(diags)
 	case http.StatusForbidden:
-		diags.AddError("Kimchi API refused the workspace request", "The API returned 403 Forbidden. The API key may lack the required permission or belong to another organization.")
+		if action == "update" {
+			action = "change"
+		}
+		diags.AddError("Not allowed to "+action+" this workspace", forbiddenExistingResourceDetail("workspace", action))
 	case http.StatusNotFound:
 		diags.AddError("Workspace not found", "The workspace no longer exists. It may have been deleted outside Terraform.")
 	default:

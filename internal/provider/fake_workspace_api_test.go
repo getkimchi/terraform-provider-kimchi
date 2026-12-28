@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"testing"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 )
@@ -96,7 +97,7 @@ func (f *fakeAPI) serveWorkspaces(w http.ResponseWriter, r *http.Request, parts 
 	id := parts[2]
 	if strings.Contains(id, ":") {
 		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprint(w, `{"message":"workspace actions must not be called"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace actions must not be called"}`)
 		return
 	}
 	switch r.Method {
@@ -135,7 +136,7 @@ func (f *fakeAPI) createWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if request.IdleTimeout != nil && !validFakeWorkspaceIdleTimeout(*request.IdleTimeout) {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"invalid workspace","fieldViolations":[{"field":"idleTimeout","description":"must be 0s or at least 3600s in seconds form"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"invalid workspace","fieldViolations":[{"field":"idleTimeout","description":"must be 0s or at least 3600s in seconds form"}]}`)
 		return
 	}
 
@@ -277,7 +278,7 @@ func (f *fakeAPI) getWorkspaceHTTP(w http.ResponseWriter, id string) {
 		workspace.initializingReads--
 		status = "INITIALIZING"
 		workspace.Status = status
-	case workspace.Status != "SUSPENDED" && workspace.Status != "ARCHIVED" && workspace.Status != "DELETING":
+	case workspace.Status != "SUSPENDED" && workspace.Status != "ARCHIVED" && workspace.Status != "DELETING" && workspace.Status != "TERMINATED":
 		status = "ACTIVE"
 		workspace.Status = status
 	}
@@ -312,6 +313,11 @@ func (f *fakeAPI) putWorkspace(w http.ResponseWriter, r *http.Request, id string
 }
 
 func (f *fakeAPI) patchWorkspace(w http.ResponseWriter, r *http.Request, id string) {
+	workspace := f.workspaces[id]
+	if workspace == nil {
+		fakeWorkspaceError(w, http.StatusNotFound, "workspace not found")
+		return
+	}
 	if refusals := f.workspaceOptions.patchRefusals[id]; len(refusals) > 0 {
 		refusal := refusals[0]
 		f.workspaceOptions.patchRefusals[id] = refusals[1:]
@@ -332,11 +338,6 @@ func (f *fakeAPI) patchWorkspace(w http.ResponseWriter, r *http.Request, id stri
 		fakeWorkspaceError(w, http.StatusTooManyRequests, "quota exceeded: organization CPU limit")
 		return
 	}
-	workspace := f.workspaces[id]
-	if workspace == nil {
-		fakeWorkspaceError(w, http.StatusNotFound, "workspace not found")
-		return
-	}
 	var request fakeWorkspacePatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		fakeWorkspaceError(w, http.StatusBadRequest, err.Error())
@@ -347,12 +348,12 @@ func (f *fakeAPI) patchWorkspace(w http.ResponseWriter, r *http.Request, id stri
 		return
 	}
 	reboot := request.Reboot != nil && *request.Reboot
-	if workspace.Status == "ACTIVE" && !reboot {
-		fakeWorkspaceError(w, http.StatusBadRequest, "workspace is not suspended")
+	if reboot && workspace.Status != "ACTIVE" && workspace.Status != "INITIALIZING" && workspace.Status != "FAILED" && workspace.Status != "UNKNOWN" && workspace.Status != "TERMINATED" {
+		fakeWorkspaceError(w, http.StatusBadRequest, "workspace is not active")
 		return
 	}
-	if workspace.Status == "SUSPENDED" && reboot {
-		fakeWorkspaceError(w, http.StatusBadRequest, "workspace is not active")
+	if !reboot && workspace.Status != "SUSPENDED" {
+		fakeWorkspaceError(w, http.StatusBadRequest, "workspace is not suspended")
 		return
 	}
 	if request.PvcSize != nil {
@@ -365,7 +366,7 @@ func (f *fakeAPI) patchWorkspace(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if request.IdleTimeout != nil && !validFakeWorkspaceIdleTimeout(*request.IdleTimeout) {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"invalid workspace","fieldViolations":[{"field":"idleTimeout","description":"must be 0s or at least 3600s in seconds form"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"invalid workspace","fieldViolations":[{"field":"idleTimeout","description":"must be 0s or at least 3600s in seconds form"}]}`)
 		return
 	}
 
@@ -395,6 +396,65 @@ func (f *fakeAPI) patchWorkspace(w http.ResponseWriter, r *http.Request, id stri
 		}
 	}
 	f.writeWorkspace(w, workspace, responseStatus)
+}
+
+func TestFakeWorkspacePatchRebootRules(t *testing.T) {
+	t.Parallel()
+	for _, status := range []string{"ACTIVE", "INITIALIZING", "FAILED", "UNKNOWN", "TERMINATED", "SUSPENDED"} {
+		for _, reboot := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s_reboot_%t", status, reboot), func(t *testing.T) {
+				fake := newFakeAPI(t, emptyOmitted)
+				fake.setWorkspace(&fakeWorkspace{ID: testWorkspaceID, Status: status, CPU: "2", Memory: "8Gi", Storage: "10Gi"})
+				body := map[string]any{"memory": "16Gi"}
+				if reboot {
+					body["reboot"] = true
+				}
+				encoded, err := json.Marshal(body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req, err := http.NewRequest(http.MethodPatch, fake.server.URL+"/ai-optimizer/v1beta/organizations/org1/workspaces/"+testWorkspaceID, strings.NewReader(string(encoded)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Header.Set("X-API-Key", "test-key")
+				resp, err := fake.server.Client().Do(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				wantStatus := http.StatusOK
+				wantMessage := ""
+				if reboot && status == "SUSPENDED" {
+					wantStatus = http.StatusBadRequest
+					wantMessage = "workspace is not active"
+				} else if !reboot && status != "SUSPENDED" {
+					wantStatus = http.StatusBadRequest
+					wantMessage = "workspace is not suspended"
+				}
+				var answer map[string]string
+				if wantStatus != http.StatusOK {
+					if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+						_ = resp.Body.Close()
+						t.Fatal(err)
+					}
+				}
+				if err := resp.Body.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if resp.StatusCode != wantStatus || answer["message"] != wantMessage {
+					t.Fatalf("PATCH answer = %d %#v, want %d %q", resp.StatusCode, answer, wantStatus, wantMessage)
+				}
+				wantMemory := "16Gi"
+				if wantStatus != http.StatusOK {
+					wantMemory = "8Gi"
+				}
+				if got := fake.getWorkspace(testWorkspaceID).Memory; got != wantMemory {
+					t.Fatalf("memory after PATCH = %q, want %q", got, wantMemory)
+				}
+			})
+		}
+	}
 }
 
 func stringPointers(values *[]string) []string {
@@ -432,7 +492,7 @@ func (f *fakeAPI) deleteWorkspaceHTTP(w http.ResponseWriter, r *http.Request, id
 		dropFakeConnection(w)
 		return
 	}
-	fmt.Fprint(w, `{}`)
+	_, _ = fmt.Fprint(w, `{}`)
 }
 
 func fakeWorkspaceJSON(workspace *fakeWorkspace, status string) map[string]any {
@@ -493,12 +553,18 @@ func (f *fakeAPI) getWorkspace(id string) *fakeWorkspace {
 	return &copy
 }
 
-func (f *fakeAPI) setWorkspaceStatus(id, status string) {
+func (f *fakeAPI) setTemplateReadErrors(statuses ...int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.workspaces[id].Status = status
-	f.workspaces[id].initializingReads = 0
-	f.workspaces[id].activeAfterRestart = 0
+	f.templateReadErrors = append([]int(nil), statuses...)
+}
+
+func (f *fakeAPI) setWorkspaceStatus(status string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.workspaces[testWorkspaceID].Status = status
+	f.workspaces[testWorkspaceID].initializingReads = 0
+	f.workspaces[testWorkspaceID].activeAfterRestart = 0
 }
 
 func (f *fakeAPI) setWorkspaceRestartVisibility(id string, activeAnswers int) {
@@ -532,10 +598,10 @@ func (f *fakeAPI) setWorkspaceDeleteAfterReads(id string, count int) {
 	f.workspaceOptions.deleteAfterReads[id] = count
 }
 
-func (f *fakeAPI) setWorkspaceStatusScript(id string, statuses []string) {
+func (f *fakeAPI) setWorkspaceStatusScript(statuses []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.workspaceOptions.statusScripts[id] = append([]string(nil), statuses...)
+	f.workspaceOptions.statusScripts[testWorkspaceID] = append([]string(nil), statuses...)
 }
 
 func (f *fakeAPI) setWorkspaceReadErrors(id string, statuses []int) {
@@ -577,6 +643,12 @@ func (f *fakeAPI) setWorkspaceForbidCreate(forbid bool) {
 	f.workspaceOptions.forbidCreate = forbid
 }
 
+func (f *fakeAPI) setWorkspaceForbidRead(forbid bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.workspaceOptions.forbidRead = forbid
+}
+
 func (f *fakeAPI) setWorkspaceForbidDelete(forbid bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -589,16 +661,16 @@ func (f *fakeAPI) setWorkspacePatchErrors(id string, statuses ...int) {
 	f.workspaceOptions.patchErrors[id] = append([]int(nil), statuses...)
 }
 
-func (f *fakeAPI) setWorkspacePatchRefusals(id string, refusals ...fakeWorkspacePatchRefusal) {
+func (f *fakeAPI) setWorkspacePatchRefusals(refusals ...fakeWorkspacePatchRefusal) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.workspaceOptions.patchRefusals[id] = append([]fakeWorkspacePatchRefusal(nil), refusals...)
+	f.workspaceOptions.patchRefusals[testWorkspaceID] = append([]fakeWorkspacePatchRefusal(nil), refusals...)
 }
 
-func (f *fakeAPI) changeWorkspaceBetweenPatchAttempts(id string, change func(*fakeWorkspace)) {
+func (f *fakeAPI) changeWorkspaceBetweenPatchAttempts(change func(*fakeWorkspace)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.workspaceOptions.betweenPatchAttempts[id] = change
+	f.workspaceOptions.betweenPatchAttempts[testWorkspaceID] = change
 }
 
 func (f *fakeAPI) setWorkspaceDeleteErrors(statuses ...int) {

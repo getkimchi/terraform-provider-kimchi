@@ -13,8 +13,8 @@ Terraform compares your configuration with the resources that exist.
 
 ## Requirements
 
-- Go 1.27.3 or later (to build)
-- Terraform 1.x (tested with 1.17.3)
+- Go 1.26.0 or later (to build)
+- Terraform 1.6 or later (tested with 1.6.6, 1.9.8 and 1.17.3)
 - A Kimchi API key for real use; tests with the fake API need no credentials
   and do not contact Kimchi
 
@@ -26,7 +26,8 @@ make build
 
 This produces `terraform-provider-kimchi` in the repository root. The version
 reported to the API in the `User-Agent` header defaults to `dev`; override it
-with `make build VERSION=0.1.0`.
+with `make build VERSION=0.1.0`. Run `./terraform-provider-kimchi -debug` to
+start the provider in debug mode.
 
 ## Try it locally (dev overrides)
 
@@ -96,8 +97,8 @@ with `TF_CLI_CONFIG_FILE` instead.
 
 ```hcl
 provider "kimchi" {
-  organization_id = "..."                  # or KIMCHI_ORGANIZATION_ID (optional)
-  api_url         = "https://api.cast.ai"  # or KIMCHI_API_URL (optional)
+  organization_id = "..."                 # or KIMCHI_ORGANIZATION_ID (optional)
+  api_url         = "https://api.cast.ai" # or KIMCHI_API_URL (optional)
 }
 ```
 
@@ -105,16 +106,18 @@ provider "kimchi" {
 |---|---|---|
 | `api_key` | `KIMCHI_API_KEY` | Required. Sent as `X-API-Key`. Never logged or included in errors. |
 | `organization_id` | `KIMCHI_ORGANIZATION_ID` | Optional. If omitted, the provider calls `GET {api_url}/v1/organizations`; exactly one organization must be visible to the key. |
-| `api_url` | `KIMCHI_API_URL` | Optional, defaults to `https://api.cast.ai`. A trailing slash is accepted. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
+| `api_url` | `KIMCHI_API_URL` | Optional, defaults to `https://api.cast.ai`; the EU address is `https://api.eu.cast.ai`. A trailing slash is accepted. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
 
 Explicit configuration wins over the environment. Configuration values that
 are unknown at plan time produce an error.
 
 **Keep the API key in `KIMCHI_API_KEY`, not in the provider block.** Terraform
 copies configuration into saved plan files, so putting the key in a `.tf` file
-can expose it to anyone who can read those files. The API key's role must allow
-creating and changing templates and workspaces. Only a template's creator or an
-organization owner can change it. Workspace permissions are described below.
+can expose it to anyone who can read those files.
+
+For a pipeline, use a service account with the Owner role. A new service
+account is a Viewer and can neither create nor change anything; change its
+role in the console under Access control > Service accounts.
 
 ## Resource `kimchi_workspace_template`
 
@@ -195,7 +198,7 @@ The `template` object has these attributes:
 | `cpu` | optional, computed string | CPU quantity. A value that is passed is managed by Terraform. |
 | `memory` | optional, computed string | Memory quantity. A value that is passed is managed by Terraform. |
 | `storage` | optional, computed string | Storage quantity. A value that is passed is managed by Terraform, but storage cannot shrink. |
-| `network` | optional, computed object | Network rules in the same form as the template's `network`. The API does not return a workspace's network rules. |
+| `network` | optional object | Network rules in the same form as the template's `network`. The API does not return a workspace's network rules. Removing a previously set value warns and sends the template's current rules during apply; if the template has none, the workspace has no internet access. |
 
 Use `template = kimchi_workspace_template.backend` to pass the whole template.
 Terraform ignores the template attributes that the workspace does not use. To
@@ -206,9 +209,9 @@ template = { id = "00000000-0000-0000-0000-000000000001" }
 ```
 
 With only an ID, the template's size is not managed. More generally, a null
-value in this object is not managed. When size or network values are passed,
-they must be the same as those in the template. Pass the values as they are;
-equivalent quantities in another spelling count as equal.
+size value in this object is not managed. When size or network values are
+passed, they must be the same as those in the template. Pass the values as they
+are; equivalent quantities in another spelling count as equal.
 
 Import a workspace that was created from a template by its ID:
 
@@ -219,7 +222,8 @@ terraform import kimchi_workspace.dev <workspace-id>
 A workspace without a template cannot be imported. The API does not return a
 workspace's network rules, so the first apply after an import sends the rules
 that you pass in `template`. A running workspace restarts for that, which needs
-`allow_restart = true`.
+`allow_restart = true`. If the imported state and configuration both have no
+network rules, no network change is planned or sent.
 
 ## What Terraform does to a workspace
 
@@ -229,6 +233,8 @@ that you pass in `template`. A running workspace restarts for that, which needs
 | You edit the template | Smaller `storage` | Keeps the current storage and warns that it cannot shrink. |
 | You edit the template | `devkit_packages`, `startup_script`, `files` or `keep_deleted_for` | Leaves existing workspaces alone; only new workspaces get them. The plan says so. `terraform apply -replace=kimchi_workspace.dev` rebuilds the workspace, empty. See the lifecycle example below to do this on every package change. |
 | You choose another template or rename the template | Template ID | The same workspace follows the new template's size and network rules. It keeps the packages, startup script and files it already has. |
+| You remove `template.network` | Network rules | Applies the template's current rules. Without template rules, the workspace has no internet access. |
+| Kimchi reports `TERMINATED` | Workspace lifecycle | Warns on every plan. Replace it for a new, empty one, or destroy it. |
 | You edit the workspace | `name` | Renames the same workspace in place. |
 | You edit the workspace | `idle_timeout` | Kimchi currently refuses this for an existing workspace, so the apply stops with an error. Put the old value back, or remove `idle_timeout` to keep the current one. |
 | It hibernates by itself | Status | Nothing. Terraform never wakes it just because it is hibernated. |
@@ -254,8 +260,10 @@ lifecycle {
 The workspace belongs to the owner of the API key. It gets that person's saved
 secrets, exactly as if they had created it in the console. Terraform cannot
 create a workspace for somebody else. Only its creator or an organization owner
-can change or delete it. Organizations limit how many workspaces a person can
-run at once and how big they are.
+can read, change or delete it. Organizations limit how many workspaces a person
+can run at once and how big they are.
+
+Workspaces that a service account creates belong to that service account.
 
 ## When is it ready?
 
@@ -269,9 +277,15 @@ the workspace's page in the Kimchi console shows that.
 ```sh
 make test      # unit tests: conversion, validation, errors, retry
 make testacc   # acceptance tests with the real Terraform binary
-make lint      # go vet + gofmt check
-make generate  # regenerate the API client from internal/kimchiapi/openapi.yaml
+make lint      # go vet, gofmt check and golangci-lint
+make generate  # regenerate the API client from the published API description
 ```
+
+`make generate` downloads the API description that the client is generated
+from (`https://api.cast.ai/spec/ai-optimizer/openapi.yaml`) and needs
+network access. The list operations are left out on purpose. A weekly
+workflow regenerates the client and fails when the published description
+changed something in it.
 
 `make testacc` runs `terraform-plugin-testing` and the examples' Terraform
 tests against an in-process fake Kimchi API (`httptest`). It needs no internet
@@ -290,7 +304,8 @@ make testacc TF_ACC_TERRAFORM_PATH=/path/to/terraform
 ```
 
 The acceptance tests cover empty API fields, drift, import, replacement,
-restart rules, deletion, error messages, and workspace readiness.
+network removal, ended workspaces, restart rules, deletion, error messages,
+and workspace readiness.
 
 ### Test with Terraform
 
@@ -326,7 +341,9 @@ interrupted, delete anything with those test names in the Kimchi console.
   conversion, and tests, including the fake API
 - `internal/kimchiapi` – generated client (`client_gen.go`) plus handwritten
   authentication, organization lookup, error and retry logic
-- `internal/kimchiapi/openapi.yaml` – trimmed OpenAPI document for template and
-  workspace operations
 - `examples/template` – a workspace template and its Terraform tests
 - `examples/workspace` – a template, a workspace, and their Terraform tests
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE).

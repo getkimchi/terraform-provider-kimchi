@@ -1,6 +1,6 @@
 module github.com/getkimchi/terraform-provider-kimchi
 
-go 1.27.3
+go 1.26.0
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
@@ -9,7 +9,7 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
 	github.com/oapi-codegen/runtime v1.10.0
-	k8s.io/apimachinery v0.38.0
+	k8s.io/apimachinery v0.37.4
 )
 
 require (

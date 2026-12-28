@@ -23,7 +23,7 @@ func TestAccWorkspace_DeletedOutsideTerraformPlansCreate(t *testing.T) {
 							if status == "not_found" {
 								fake.deleteWorkspace(testWorkspaceID)
 							} else {
-								fake.setWorkspaceStatus(testWorkspaceID, status)
+								fake.setWorkspaceStatus(status)
 							}
 						},
 						Config:             testWorkspaceBaseConfig(fake),
@@ -173,7 +173,7 @@ func TestAccWorkspace_DeleteForbiddenMessage(t *testing.T) {
 				PreConfig:   func() { fake.setWorkspaceForbidDelete(true) },
 				Config:      config,
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`Only the person who created the workspace or an organization owner`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to delete this workspace.*Only the person or service account.*can delete it.*lower[[:space:]]+role.*another organization.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
 			},
 			{
 				PreConfig: func() { fake.setWorkspaceForbidDelete(false) },
@@ -201,6 +201,9 @@ func TestAccWorkspace_ImportMatchingConfigurationAndDefaultFlags(t *testing.T) {
 			{Config: config, PlanOnly: true, ExpectNonEmptyPlan: false},
 		},
 	})
+	if got := len(workspaceRequests(fake.recordedRequests(), "PATCH")); got != 0 {
+		t.Fatalf("import without state or configured network rules sent %d PATCHes", got)
+	}
 	for _, request := range fake.recordedRequests() {
 		if strings.Contains(request.Path, ":suspend") || strings.Contains(request.Path, ":resume") {
 			t.Fatalf("provider called forbidden action %s", request.Path)

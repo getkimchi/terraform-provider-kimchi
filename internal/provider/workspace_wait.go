@@ -28,7 +28,7 @@ func (r *workspaceResource) waitUntilReady(ctx context.Context, name, id string,
 			readyAnswers = 0
 			status := workspaceErrorStatus(err)
 			if status == http.StatusNotFound || status == http.StatusUnauthorized || status == http.StatusForbidden {
-				return nil, fmt.Errorf("workspace %q (%s) cannot become ready: %v", name, id, err)
+				return nil, fmt.Errorf("workspace %q (%s) cannot become ready: %w", name, id, err)
 			}
 			continue
 		}
@@ -65,7 +65,7 @@ func (r *workspaceResource) waitUntilRestartReady(ctx context.Context, name, id 
 			lastErr = err
 			status := workspaceErrorStatus(err)
 			if status == http.StatusNotFound || status == http.StatusUnauthorized || status == http.StatusForbidden {
-				return nil, true, fmt.Errorf("workspace %q (%s) cannot become ready: %v", name, id, err)
+				return nil, true, fmt.Errorf("workspace %q (%s) cannot become ready: %w", name, id, err)
 			}
 			continue
 		}

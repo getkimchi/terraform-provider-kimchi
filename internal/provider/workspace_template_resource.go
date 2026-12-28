@@ -317,14 +317,17 @@ func addAPIError(diags *diag.Diagnostics, action, name string, err error) {
 		if action == "create" {
 			diags.AddError(
 				"Not allowed to create a workspace template",
-				"The API key is not allowed to create workspace templates. Its role may only allow reading templates, or it may belong to another organization.",
+				forbiddenCreateDetail("workspace templates"),
 			)
 			return
 		}
 		if action == "update" || action == "delete" {
+			if action == "update" {
+				action = "change"
+			}
 			diags.AddError(
 				"Not allowed to "+action+" this workspace template",
-				"Only the person or service account that created the template, or an organization owner, can change or delete it. The API key may also lack the required permission or belong to another organization.",
+				forbiddenExistingResourceDetail("workspace template", action),
 			)
 			return
 		}

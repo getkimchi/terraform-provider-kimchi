@@ -24,10 +24,18 @@ testacc:
 
 lint:
 	go vet ./...
-	@unformatted=$$(gofmt -l .); \
-	if [ -n "$$unformatted" ]; then \
-		echo "gofmt needed on:"; echo "$$unformatted"; exit 1; \
+	@files=$$(git ls-files --cached --others --exclude-standard -- '*.go'); \
+	if [ -n "$$files" ]; then \
+		unformatted=$$(gofmt -l $$files); \
+		if [ -n "$$unformatted" ]; then \
+			echo "gofmt needed on:"; echo "$$unformatted"; exit 1; \
+		fi; \
 	fi
+	@if ! command -v golangci-lint >/dev/null 2>&1; then \
+		echo "golangci-lint is not installed: install it from https://golangci-lint.run/welcome/install/ and run make lint again" >&2; \
+		exit 1; \
+	fi
+	golangci-lint run
 
 generate:
 	go generate ./...

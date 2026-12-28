@@ -31,7 +31,7 @@ func workspacePOSTCount(requests []fakeRecordedRequest) int {
 
 func TestAccWorkspace_CreateDeadlineTaintsAndNextApplyReplaces(t *testing.T) {
 	fake := newFakeAPI(t, emptyOmitted)
-	fake.setWorkspaceStatusScript(testWorkspaceID, repeatedWorkspaceStatus("INITIALIZING", 1000))
+	fake.setWorkspaceStatusScript(repeatedWorkspaceStatus("INITIALIZING", 1000))
 	config := testAccProviderConfig(fake.server.URL) + `
 resource "kimchi_workspace_template" "backend" { name = "backend" }
 resource "kimchi_workspace" "test" {
@@ -75,7 +75,7 @@ resource "kimchi_workspace" "test" {
 
 func TestAccWorkspace_CreateDeadlineWithoutIdleHasNoUnknownState(t *testing.T) {
 	fake := newFakeAPI(t, emptyOmitted)
-	fake.setWorkspaceStatusScript(testWorkspaceID, repeatedWorkspaceStatus("INITIALIZING", 1000))
+	fake.setWorkspaceStatusScript(repeatedWorkspaceStatus("INITIALIZING", 1000))
 	config := workspaceIdleConfig(fake, "", `timeouts = { create = "1s" }`)
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccFastProviderFactories,
@@ -88,7 +88,7 @@ func TestAccWorkspace_CreateDeadlineWithoutIdleHasNoUnknownState(t *testing.T) {
 
 func TestAccWorkspace_PollToleratesFailedAndTemporaryReadFailures(t *testing.T) {
 	fake := newFakeAPI(t, emptyOmitted)
-	fake.setWorkspaceStatusScript(testWorkspaceID, []string{"FAILED", "INITIALIZING", "ACTIVE", "ACTIVE"})
+	fake.setWorkspaceStatusScript([]string{"FAILED", "INITIALIZING", "ACTIVE", "ACTIVE"})
 	fake.setWorkspaceReadErrors(testWorkspaceID, []int{502, 503})
 	fake.setWorkspaceDropReads(testWorkspaceID, 4)
 
@@ -114,7 +114,7 @@ func TestAccWorkspace_TerminalStatusAndDisappearanceStopWaiting(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			fake := newFakeAPI(t, emptyOmitted)
 			if scenario == "TERMINATED" {
-				fake.setWorkspaceStatusScript(testWorkspaceID, []string{"TERMINATED"})
+				fake.setWorkspaceStatusScript([]string{"TERMINATED"})
 			} else {
 				fake.setWorkspaceDeleteAfterReads(testWorkspaceID, 1)
 			}
@@ -179,7 +179,7 @@ resource "kimchi_workspace" "test" {
 		{name: "limit", prepare: func(fake *fakeAPI) { fake.setWorkspaceLimit(true) }, config: testWorkspaceBaseConfig,
 			message: `raise[[:space:]]+the[[:space:]]+limit`},
 		{name: "forbidden", prepare: func(fake *fakeAPI) { fake.setWorkspaceForbidCreate(true) }, config: testWorkspaceBaseConfig,
-			message: `(?s)API key is not allowed to create workspaces in this organization`},
+			message: `(?s)Not allowed to create a workspace.*role of the API key.*create workspaces.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake := newFakeAPI(t, emptyOmitted)
@@ -275,7 +275,7 @@ resource "kimchi_workspace" "test" {
 							if status == "not_found" {
 								fake.setWorkspaceDeleteAfterReads(testWorkspaceID, 1)
 							} else {
-								fake.setWorkspaceStatusScript(testWorkspaceID, []string{"ACTIVE", status})
+								fake.setWorkspaceStatusScript([]string{"ACTIVE", status})
 							}
 						},
 						Config:      config("renamed"),

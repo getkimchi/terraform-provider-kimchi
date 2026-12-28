@@ -54,7 +54,7 @@ func TestAccWorkspace_ConcurrentChangeRetryThenAccepted(t *testing.T) {
 			{Config: workspaceRetryConfig(fake, "retry", "8Gi", "10Gi")},
 			{
 				PreConfig: func() {
-					fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
+					fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
 					fake.clearRecordedRequests()
 				},
 				Config: workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"),
@@ -92,6 +92,42 @@ func TestAccWorkspace_ConcurrentChangeRetryThenAccepted(t *testing.T) {
 	})
 }
 
+func TestAccWorkspaceCLI_UpdateSendsImmediateReboot(t *testing.T) {
+	t.Parallel()
+	for _, status := range []string{"INITIALIZING", "FAILED"} {
+		t.Run(status, func(t *testing.T) {
+			fake := newFakeAPI(t, emptyOmitted)
+			cli := newWorkspaceCLI(t, workspaceRetryConfig(fake, "retry", "8Gi", "10Gi"))
+			cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
+
+			fake.setWorkspaceStatusScript([]string{status, status, "INITIALIZING", "ACTIVE", "ACTIVE"})
+			fake.clearRecordedRequests()
+			cli.write(workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"))
+			cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
+
+			requests := fake.recordedRequests()
+			patches := workspaceRequests(requests, "PATCH")
+			if len(patches) != 1 {
+				t.Fatalf("PATCH count = %d, want 1", len(patches))
+			}
+			if err := checkWorkspacePatchBody(patches[0], map[string]any{"organizationId": "org1", "id": testWorkspaceID, "memory": "16Gi", "reboot": true}); err != nil {
+				t.Fatal(err)
+			}
+			for index, request := range requests {
+				if request.Method != http.MethodPatch || !strings.Contains(request.Path, "/workspaces/") {
+					continue
+				}
+				if index == 0 || requests[index-1].Method != http.MethodGet || !strings.Contains(requests[index-1].Path, "/workspaces/") {
+					t.Fatalf("PATCH was not sent immediately after the update read: %#v", requests)
+				}
+				if got := len(workspaceRequests(requests[:index], "GET")); got != 2 {
+					t.Fatalf("GET count before PATCH = %d, want only refresh and update reads", got)
+				}
+			}
+		})
+	}
+}
+
 func TestAccWorkspace_ConcurrentChangeRetryStopsAfterThreePatches(t *testing.T) {
 	fake := newFakeAPI(t, emptyOmitted)
 	refusal := fakeWorkspacePatchRefusal{status: http.StatusConflict, message: workspaceChangingMessage}
@@ -104,7 +140,7 @@ func TestAccWorkspace_ConcurrentChangeRetryStopsAfterThreePatches(t *testing.T) 
 			{Config: workspaceRetryConfig(fake, "retry", "8Gi", "10Gi")},
 			{
 				PreConfig: func() {
-					fake.setWorkspacePatchRefusals(testWorkspaceID, refusal, refusal, refusal)
+					fake.setWorkspacePatchRefusals(refusal, refusal, refusal)
 					fake.clearRecordedRequests()
 				},
 				Config:      workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"),
@@ -142,7 +178,7 @@ func TestAccWorkspace_ConcurrentChangeRetryExcludesOtherRefusals(t *testing.T) {
 					{Config: workspaceRetryConfig(fake, "retry", "8Gi", "10Gi")},
 					{
 						PreConfig: func() {
-							fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: status, message: "workspace patch refused for another reason"})
+							fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: status, message: "workspace patch refused for another reason"})
 							fake.clearRecordedRequests()
 						},
 						Config:      workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"),
@@ -166,8 +202,8 @@ func TestAccWorkspace_ConcurrentChangeRetryRecomputesStorage(t *testing.T) {
 			{Config: workspaceRetryConfig(fake, "retry", "8Gi", "10Gi")},
 			{
 				PreConfig: func() {
-					fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
-					fake.changeWorkspaceBetweenPatchAttempts(testWorkspaceID, func(workspace *fakeWorkspace) { workspace.Storage = "20Gi" })
+					fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
+					fake.changeWorkspaceBetweenPatchAttempts(func(workspace *fakeWorkspace) { workspace.Storage = "20Gi" })
 					fake.clearRecordedRequests()
 				},
 				Config: workspaceRetryConfig(fake, "retry", "16Gi", "20Gi"),
@@ -195,8 +231,8 @@ func TestAccWorkspace_ConcurrentChangeRetrySkipsRestartWhenHibernated(t *testing
 			{Config: workspaceRetryConfig(fake, "retry", "8Gi", "10Gi")},
 			{
 				PreConfig: func() {
-					fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
-					fake.changeWorkspaceBetweenPatchAttempts(testWorkspaceID, func(workspace *fakeWorkspace) { workspace.Status = "SUSPENDED" })
+					fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
+					fake.changeWorkspaceBetweenPatchAttempts(func(workspace *fakeWorkspace) { workspace.Status = "SUSPENDED" })
 					fake.clearRecordedRequests()
 				},
 				Config: workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"),
@@ -225,9 +261,9 @@ func TestAccWorkspace_ConcurrentChangeRetryRechecksRestartPermission(t *testing.
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, workspaceIdleConfig(fake, `idle_timeout = "4h"`, ""))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED")
-	fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
-	fake.changeWorkspaceBetweenPatchAttempts(testWorkspaceID, func(workspace *fakeWorkspace) { workspace.Status = "ACTIVE" })
+	fake.setWorkspaceStatus("SUSPENDED")
+	fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
+	fake.changeWorkspaceBetweenPatchAttempts(func(workspace *fakeWorkspace) { workspace.Status = "ACTIVE" })
 	fake.clearRecordedRequests()
 	cli.write(workspaceIdleConfig(fake, `idle_timeout = "8h"`, ""))
 
@@ -257,7 +293,7 @@ func TestAccWorkspace_ConcurrentChangeRetryDoesNotRepeatRename(t *testing.T) {
 			{Config: workspaceRetryConfig(fake, "before", "8Gi", "10Gi")},
 			{
 				PreConfig: func() {
-					fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
+					fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: workspaceChangingMessage})
 					fake.clearRecordedRequests()
 				},
 				Config: workspaceRetryConfig(fake, "after", "16Gi", "10Gi"),
@@ -279,7 +315,7 @@ func TestAccWorkspaceCLI_RefusedIdleTimeoutAddsExistingWorkspaceHelp(t *testing.
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, workspaceIdleConfig(fake, `idle_timeout = "4h"`, "allow_restart = true"))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: "workspace patch refused"})
+	fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: "workspace patch refused"})
 	fake.clearRecordedRequests()
 	cli.write(workspaceIdleConfig(fake, `idle_timeout = "8h"`, "allow_restart = true"))
 
@@ -300,7 +336,7 @@ func TestAccWorkspaceCLI_RefusedPatchWithoutIdleTimeoutOmitsIdleHelp(t *testing.
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, workspaceRetryConfig(fake, "retry", "8Gi", "10Gi"))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspacePatchRefusals(testWorkspaceID, fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: "workspace patch refused"})
+	fake.setWorkspacePatchRefusals(fakeWorkspacePatchRefusal{status: http.StatusBadRequest, message: "workspace patch refused"})
 	fake.clearRecordedRequests()
 	cli.write(workspaceRetryConfig(fake, "retry", "16Gi", "10Gi"))
 

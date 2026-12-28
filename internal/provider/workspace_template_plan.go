@@ -55,7 +55,6 @@ func templateCreationOnlyChanges(plan, state workspaceTemplateModel) []string {
 		{"cpu", plan.CPU, state.CPU},
 		{"memory", plan.Memory, state.Memory},
 		{"storage", plan.Storage, state.Storage},
-		{"network", plan.Network, state.Network},
 	} {
 		if item.planned.IsNull() && !item.prior.IsNull() {
 			changed = append(changed, item.name)

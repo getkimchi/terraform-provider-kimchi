@@ -1,0 +1,25 @@
+version: "2"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/getkimchi/terraform-provider-kimchi
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - forbidigo
+    - misspell
+    - nilerr
+    - unconvert
+    - unparam
+  exclusions:
+    paths:
+      - client_gen\.go

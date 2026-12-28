@@ -45,7 +45,7 @@ func TestAccWorkspace_SeveralChangesOnHibernatedWorkspaceUseOnePutAndOnePatch(t 
 			{Config: original},
 			{
 				PreConfig: func() {
-					fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED")
+					fake.setWorkspaceStatus("SUSPENDED")
 					fake.clearRecordedRequests()
 				},
 				Config: changed,
@@ -85,7 +85,7 @@ func TestBuildWorkspacePatchIncludesEmptyDeniedList(t *testing.T) {
 			"denied":  types.SetNull(types.StringType),
 		}),
 	})
-	update, diags := buildWorkspacePatch(context.Background(), "org1", testWorkspaceID, workspaceModel{Template: template}, workspacePlanChange{network: true}, true)
+	update, diags := buildWorkspacePatch(context.Background(), "org1", testWorkspaceID, workspaceModel{Template: template}, workspacePlanChange{network: true}, true, nil)
 	if diags.HasError() {
 		t.Fatalf("building network patch: %v", diags)
 	}
@@ -128,7 +128,7 @@ func TestAccWorkspaceCLI_SmallerStorageWarnsButOtherChangesProceed(t *testing.T)
 	}
 }
 
-func TestAccWorkspaceCLI_RemovingCPUAndNetworkOnlyWarnsAtTemplate(t *testing.T) {
+func TestAccWorkspaceCLI_RemovingCPUOnlyWarnsAtTemplate(t *testing.T) {
 	t.Parallel()
 	fake := newFakeAPI(t, emptyOmitted)
 	original := workspaceCustomConfig(fake, `  cpu = "2"
@@ -136,15 +136,16 @@ func TestAccWorkspaceCLI_RemovingCPUAndNetworkOnlyWarnsAtTemplate(t *testing.T) 
   network = { default = "deny", allowed = ["a.example"], denied = [] }`, " removals ", "")
 	cli := newWorkspaceCLI(t, original)
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	cli.write(workspaceCustomConfig(fake, `  memory = "8Gi"`, " removals ", ""))
+	cli.write(workspaceCustomConfig(fake, `  memory = "8Gi"
+  network = { default = "deny", allowed = ["a.example"], denied = [] }`, " removals ", ""))
 	fake.clearRecordedRequests()
 
 	plan := cli.mustRun("plan", "-no-color", "-input=false")
 	if got := strings.Count(plan, "Warning: Template change only applies to new workspaces"); got != 1 {
 		t.Fatalf("plan has %d template warnings, want 1:\n%s", got, plan)
 	}
-	if strings.Contains(plan, "kimchi_workspace.test will be updated in-place") || !strings.Contains(plan, "cpu, network") {
-		t.Fatalf("removed values caused a workspace change or wrong warning:\n%s", plan)
+	if strings.Contains(plan, "kimchi_workspace.test will be updated in-place") || strings.Contains(plan, "cpu, network") {
+		t.Fatalf("CPU removal caused a workspace change or wrong warning:\n%s", plan)
 	}
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
 	for _, method := range []string{"PUT", "PATCH"} {
@@ -214,7 +215,7 @@ func TestAccWorkspaceCLI_ExternalSizeDriftAndFreshAnswerControlPatch(t *testing.
 	cli := newWorkspaceCLI(t, config)
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
 
-	fake.setWorkspaceStatus(testWorkspaceID, "ACTIVE")
+	fake.setWorkspaceStatus("ACTIVE")
 	setWorkspace := fake.getWorkspace(testWorkspaceID)
 	setWorkspace.Memory = "4Gi"
 	fake.setWorkspace(setWorkspace)
@@ -243,7 +244,7 @@ func TestAccWorkspaceCLI_RestartRefusalDoesNotAffectSavedReplacement(t *testing.
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, followedWorkspaceConfig(fake, "8Gi", false, "replace"))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspaceStatus(testWorkspaceID, "ACTIVE")
+	fake.setWorkspaceStatus("ACTIVE")
 	cli.write(followedWorkspaceConfig(fake, "16Gi", false, "replace"))
 	cli.mustRun("plan", "-no-color", "-input=false", "-replace="+testWorkspaceAddress, "-out="+cli.plan)
 	fake.clearRecordedRequests()
@@ -298,7 +299,7 @@ func TestAccWorkspaceCLI_RestartPlanCanBeAppliedAfterExternalHibernation(t *test
 	if !strings.Contains(plan, "Warning: Workspace restart required") {
 		t.Fatalf("running plan did not warn: %s", plan)
 	}
-	fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED")
+	fake.setWorkspaceStatus("SUSPENDED")
 	output := cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
 	if strings.Contains(output, "Workspace restart required") {
 		t.Fatalf("hibernated apply was refused: %s", output)

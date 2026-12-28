@@ -42,7 +42,7 @@ func TestAccWorkspace_IdleTimeoutOnHibernatedWorkspaceDoesNotWakeIt(t *testing.T
 			{Config: workspaceIdleConfig(fake, `idle_timeout = "4h"`, "")},
 			{
 				PreConfig: func() {
-					fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED")
+					fake.setWorkspaceStatus("SUSPENDED")
 					fake.clearRecordedRequests()
 				},
 				Config: workspaceIdleConfig(fake, `idle_timeout = "8h"`, ""),
@@ -115,7 +115,7 @@ func TestAccWorkspace_RefusedPatchIsNotRetried(t *testing.T) {
 	for _, scenario := range []struct {
 		status  int
 		message string
-	}{{400, `workspace patch refused`}, {403, `Only the person who created the workspace or an organization owner`}, {429, `(?s)Workspace limit reached.*workspace patch refused.*smaller template`}} {
+	}{{400, `workspace patch refused`}, {403, `(?s)Not allowed to change this workspace.*Only the person or service account.*can change it.*lower[[:space:]]+role.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`}, {429, `(?s)Workspace limit reached.*workspace patch refused.*smaller template`}} {
 		t.Run(fmt.Sprint(scenario.status), func(t *testing.T) {
 			fake := newFakeAPI(t, emptyOmitted)
 			resource.ParallelTest(t, resource.TestCase{
@@ -253,7 +253,7 @@ output "workspace_name" { value = kimchi_workspace.test.name }
 		Steps: []resource.TestStep{
 			{Config: config},
 			{
-				PreConfig:        func() { fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED") },
+				PreConfig:        func() { fake.setWorkspaceStatus("SUSPENDED") },
 				Config:           config,
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 				Check: resource.ComposeTestCheckFunc(

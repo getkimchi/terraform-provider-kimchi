@@ -33,11 +33,12 @@ func TestResolveOrganization(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		payload  string
-		wantID   string
-		wantErr  []string
-		wantCall bool
+		name         string
+		payload      string
+		wantID       string
+		wantErr      []string
+		wantExactErr string
+		wantCall     bool
 	}{
 		{
 			name:     "configured skips lookup",
@@ -63,6 +64,28 @@ func TestResolveOrganization(t *testing.T) {
 			wantErr:  []string{"One (id org-1)", "Two (id org-2)", "organization_id"},
 			wantCall: true,
 		},
+		{
+			name: "eleven organizations are sorted and capped",
+			payload: `{"organizations":[
+				{"id":"org-11","name":"Kilo"},{"id":"org-1","name":"Alpha"},
+				{"id":"org-10","name":"Juliet"},{"id":"org-2","name":"Bravo"},
+				{"id":"org-9","name":"India"},{"id":"org-3","name":"Charlie"},
+				{"id":"org-8","name":"Hotel"},{"id":"org-4","name":"Delta"},
+				{"id":"org-7","name":"Golf"},{"id":"org-5","name":"Echo"},
+				{"id":"org-6","name":"Foxtrot"}
+			]}`,
+			wantExactErr: "the API key can access multiple organizations; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID to choose one:\n" +
+				"Alpha (id org-1)\nBravo (id org-2)\nCharlie (id org-3)\nDelta (id org-4)\nEcho (id org-5)\n" +
+				"Foxtrot (id org-6)\nGolf (id org-7)\nHotel (id org-8)\nIndia (id org-9)\nJuliet (id org-10)\nand 1 more",
+			wantCall: true,
+		},
+		{
+			name:    "organization without a name",
+			payload: `{"organizations":[{"id":"org-1","name":"One"},{"id":"org-2","name":""}]}`,
+			wantExactErr: "the API key can access multiple organizations; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID to choose one:\n" +
+				"org-2\nOne (id org-1)",
+			wantCall: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -82,7 +105,7 @@ func TestResolveOrganization(t *testing.T) {
 					t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 				}
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprint(w, tc.payload)
+				_, _ = fmt.Fprint(w, tc.payload)
 			}))
 			defer server.Close()
 
@@ -92,9 +115,12 @@ func TestResolveOrganization(t *testing.T) {
 				configured = "configured"
 			}
 			id, err := client.ResolveOrganization(context.Background(), configured)
-			if tc.wantErr != nil {
+			if tc.wantErr != nil || tc.wantExactErr != "" {
 				if err == nil {
 					t.Fatal("expected error")
+				}
+				if tc.wantExactErr != "" && err.Error() != tc.wantExactErr {
+					t.Errorf("error = %q, want %q", err, tc.wantExactErr)
 				}
 				for _, part := range tc.wantErr {
 					if !strings.Contains(err.Error(), part) {
@@ -129,11 +155,11 @@ func TestGetRetriesRetryableStatuses(t *testing.T) {
 				if calls.Add(1) < 3 {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(status)
-					fmt.Fprint(w, `{"message":"try again"}`)
+					_, _ = fmt.Fprint(w, `{"message":"try again"}`)
 					return
 				}
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprint(w, `{"id":"tpl-1","name":"backend"}`)
+				_, _ = fmt.Fprint(w, `{"id":"tpl-1","name":"backend"}`)
 			}))
 			defer server.Close()
 
@@ -239,7 +265,7 @@ func TestWritesAreNotRetried(t *testing.T) {
 				calls.Add(1)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusServiceUnavailable)
-				fmt.Fprint(w, `{"message":"unavailable"}`)
+				_, _ = fmt.Fprint(w, `{"message":"unavailable"}`)
 			}))
 			defer server.Close()
 
@@ -265,7 +291,7 @@ func TestAPIErrorParsingAndRedaction(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"bad secret-key","fieldViolations":[{"field":"spec.cpu","description":"too small secret-key"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"bad secret-key","fieldViolations":[{"field":"spec.cpu","description":"too small secret-key"}]}`)
 	}))
 	defer server.Close()
 

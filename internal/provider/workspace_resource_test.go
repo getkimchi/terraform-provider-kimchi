@@ -72,7 +72,7 @@ func requireExactlyOneWorkspaceWrite(requests []fakeRecordedRequest, method stri
 
 func TestAccWorkspace_CreateWaitsForConsecutiveReadyAnswers(t *testing.T) {
 	fake := newFakeAPI(t, emptyOmitted)
-	fake.setWorkspaceStatusScript(testWorkspaceID, []string{"INITIALIZING", "ACTIVE", "INITIALIZING", "ACTIVE", "ACTIVE"})
+	fake.setWorkspaceStatusScript([]string{"INITIALIZING", "ACTIVE", "INITIALIZING", "ACTIVE", "ACTIVE"})
 	config := testWorkspaceBaseConfig(fake)
 
 	resource.ParallelTest(t, resource.TestCase{
@@ -99,6 +99,9 @@ func TestAccWorkspace_CreateWaitsForConsecutiveReadyAnswers(t *testing.T) {
 									return fmt.Errorf("create body = %#v, want %#v", actual, expected)
 								}
 							}
+						}
+						if got := len(workspaceRequests(requests, "PATCH")); got != 0 {
+							return fmt.Errorf("new workspace without network rules got %d PATCHes", got)
 						}
 						if got := len(workspaceRequests(requests, "GET")); got != 5 {
 							return fmt.Errorf("GET count = %d, want 5", got)

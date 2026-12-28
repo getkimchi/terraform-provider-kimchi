@@ -8,16 +8,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
 const (
-	requestTimeout      = 30 * time.Second
-	maxAttempts         = 4
-	maxResponseBodySize = 10 << 20
-	maxServerTextSize   = 2 << 10
+	requestTimeout          = 30 * time.Second
+	maxAttempts             = 4
+	maxResponseBodySize     = 10 << 20
+	maxServerTextSize       = 2 << 10
+	maxOrganizationsInError = 10
 )
 
 // Client wraps the generated API client with authentication, retries and
@@ -117,11 +119,26 @@ func (c *Client) ResolveOrganization(ctx context.Context, configured string) (st
 	case 1:
 		return payload.Organizations[0].ID, nil
 	default:
-		parts := make([]string, 0, len(payload.Organizations))
-		for _, org := range payload.Organizations {
-			parts = append(parts, fmt.Sprintf("%s (id %s)", org.Name, org.ID))
+		sort.Slice(payload.Organizations, func(i, j int) bool {
+			if payload.Organizations[i].Name == payload.Organizations[j].Name {
+				return payload.Organizations[i].ID < payload.Organizations[j].ID
+			}
+			return payload.Organizations[i].Name < payload.Organizations[j].Name
+		})
+		listed := min(len(payload.Organizations), maxOrganizationsInError)
+		parts := make([]string, 0, listed)
+		for _, org := range payload.Organizations[:listed] {
+			if org.Name == "" {
+				parts = append(parts, org.ID)
+			} else {
+				parts = append(parts, fmt.Sprintf("%s (id %s)", org.Name, org.ID))
+			}
 		}
-		return "", fmt.Errorf("the API key can access multiple organizations: %s; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID to choose one", strings.Join(parts, ", "))
+		detail := "the API key can access multiple organizations; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID to choose one:\n" + strings.Join(parts, "\n")
+		if len(payload.Organizations) > listed {
+			detail += fmt.Sprintf("\nand %d more", len(payload.Organizations)-listed)
+		}
+		return "", errors.New(detail)
 	}
 }
 
@@ -154,7 +171,7 @@ func (c *Client) GetWorkspaceTemplate(ctx context.Context, organizationID, id st
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	parsed, err := ParseWorkspaceTemplatesAPIGetWorkspaceTemplateResponse(resp)
 	if err != nil {
@@ -199,7 +216,7 @@ func (c *Client) DeleteWorkspaceTemplate(ctx context.Context, organizationID, id
 	if err != nil {
 		return &TransportError{Method: http.MethodDelete, URL: c.baseURL, Err: err}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -228,7 +245,7 @@ func (c *Client) getJSON(ctx context.Context, url string, out any) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -385,6 +402,7 @@ func redirectError(status int) error {
 func (c *Client) apiError(status int, body []byte) error {
 	apiErr := &APIError{StatusCode: status}
 
+	// The API puts message and fieldViolations at the top level, not in the documented nested error.
 	var payload struct {
 		Message         string           `json:"message"`
 		FieldViolations []FieldViolation `json:"fieldViolations"`

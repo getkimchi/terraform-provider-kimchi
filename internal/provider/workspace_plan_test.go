@@ -125,6 +125,46 @@ func TestNormalizeWorkspaceTemplateUsesSemanticValuesAndPlannedNulls(t *testing.
 	}
 }
 
+func TestWorkspaceNetworkRemovalIsNotNormalizedBackToState(t *testing.T) {
+	t.Parallel()
+	network := types.ObjectValueMust(networkAttrTypes, map[string]attr.Value{
+		"default": types.StringValue("deny"),
+		"allowed": types.SetValueMust(types.StringType, []attr.Value{types.StringValue("example.com")}),
+		"denied":  types.SetValueMust(types.StringType, []attr.Value{}),
+	})
+	values := workspaceTemplateValues{
+		ID:      types.StringValue("00000000-0000-0000-0000-000000000001"),
+		CPU:     quantityStringNull(),
+		Memory:  quantityStringNull(),
+		Storage: quantityStringNull(),
+		Network: network,
+	}
+	state := workspaceModel{Template: values.object()}
+	values.Network = types.ObjectNull(networkAttrTypes)
+	plan := workspaceModel{Template: values.object()}
+
+	normalized := normalizeWorkspaceTemplate(context.Background(), plan.Template, plan.Template, state.Template)
+	plan.Template = normalized
+	if !workspaceNetworkRemoval(plan, state) {
+		t.Fatal("planned null network was retained from state")
+	}
+	if changes := workspaceAPIChanges(context.Background(), plan, state, &kimchiapi.Workspace{}); !changes.network {
+		t.Fatal("network removal does not require a PATCH")
+	}
+}
+
+func TestTemplateNetworkPolicy(t *testing.T) {
+	t.Parallel()
+	if policy := templateNetworkPolicy(&kimchiapi.WorkspaceTemplate{}); policy.DenyByDefault == nil || !*policy.DenyByDefault {
+		t.Fatalf("missing template rules = %#v, want deny by default", policy)
+	}
+	allow := false
+	policy := templateNetworkPolicy(&kimchiapi.WorkspaceTemplate{Spec: &kimchiapi.TemplateSpec{EgressPolicy: &kimchiapi.EgressPolicy{DenyByDefault: &allow}}})
+	if policy.DenyByDefault == nil || *policy.DenyByDefault {
+		t.Fatalf("allow-all template rules = %#v", policy)
+	}
+}
+
 func TestWorkspaceNetworkEqualTreatsMissingAndEmptyListsAsEqual(t *testing.T) {
 	t.Parallel()
 	missing := types.ObjectValueMust(networkAttrTypes, map[string]attr.Value{

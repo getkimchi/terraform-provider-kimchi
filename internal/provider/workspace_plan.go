@@ -20,6 +20,10 @@ const (
 	workspaceReplacementHelp         = "To rebuild it from the new template, run `terraform apply -replace=kimchi_workspace.NAME`, using the workspace's resource address. This deletes that workspace with its files and creates a new, empty one."
 	workspaceTemplateWarning         = "The workspace follows the size and network rules of the new template from now on, but keeps the packages, startup script and files it was created with. " + workspaceReplacementHelp + " If this plan replaces the workspace, it is rebuilt from the new template and its files are deleted."
 	workspaceUnknownTemplateWarning  = "The template is only known during the apply. If it is a different one, the workspace follows its size and network rules from then on, but keeps the packages, startup script and files it was created with. " + workspaceReplacementHelp
+	workspaceNetworkRemovalSummary   = "Network rules are no longer set"
+	workspaceNetworkRemovalDetail    = "The workspace gets the rules its template has at the time of the apply. If the template has none, the workspace has no internet access."
+	workspaceEndedSummary            = "Workspace has ended"
+	workspaceEndedDetail             = "Kimchi reports this workspace as TERMINATED: it has ended and cannot be resumed. To get a new, empty workspace, run `terraform apply -replace=<address>` with this workspace's resource address. This deletes the old workspace with its files, archiving it first unless delete_permanently is true."
 )
 
 type workspaceRestartWarning struct {
@@ -35,19 +39,15 @@ func (r *workspaceResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	var plan, state, config workspaceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	plannedTemplate, planKnown := workspaceTemplateFromObject(plan.Template)
-	configuredTemplate, configKnown := workspaceTemplateFromObject(config.Template)
 	if req.State.Raw.IsNull() {
-		if planKnown && configKnown && plannedTemplate.Network.IsUnknown() && configuredTemplate.Network.IsNull() {
-			plannedTemplate.Network = types.ObjectNull(networkAttrTypes)
-			plan.Template = plannedTemplate.object()
-			resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
-		}
 		return
 	}
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if state.Status.ValueString() == "TERMINATED" {
+		resp.Diagnostics.AddAttributeWarning(path.Root("status"), workspaceEndedSummary, workspaceEndedDetail)
 	}
 
 	plan.Template = normalizeWorkspaceTemplate(ctx, plan.Template, config.Template, state.Template)
@@ -58,7 +58,7 @@ func (r *workspaceResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 		return
 	}
 
-	plannedTemplate, _ = workspaceTemplateFromObject(plan.Template)
+	plannedTemplate, _ := workspaceTemplateFromObject(plan.Template)
 	stateTemplate, _ := workspaceTemplateFromObject(state.Template)
 	if quantityLess(plannedTemplate.Storage, stateTemplate.Storage) {
 		plannedTemplate.Storage = stateTemplate.Storage
@@ -72,7 +72,9 @@ func (r *workspaceResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	if plannedTemplate.ID.IsUnknown() || plannedTemplate.ID.IsNull() || !plannedTemplate.ID.Equal(stateTemplate.ID) {
 		resp.Diagnostics.AddAttributeWarning(path.Root("template").AtName("id"), "Workspace follows a different template", workspaceTemplateWarning)
 	}
-
+	if workspaceNetworkRemoval(plan, state) {
+		resp.Diagnostics.AddAttributeWarning(path.Root("template").AtName("network"), workspaceNetworkRemovalSummary, workspaceNetworkRemovalDetail)
+	}
 	changes := workspacePlanChanges(ctx, plan, state)
 	if changes.statusChanges() {
 		plan.Status = types.StringUnknown()
@@ -111,10 +113,7 @@ func normalizeWorkspaceTemplate(ctx context.Context, planned, configured, state 
 	plan.Memory = normalizedWorkspaceQuantity(ctx, plan.Memory, config.Memory, prior.Memory)
 	plan.Storage = normalizedWorkspaceQuantity(ctx, plan.Storage, config.Storage, prior.Storage)
 
-	switch {
-	case config.Network.IsNull():
-		plan.Network = prior.Network
-	case workspaceNetworkEqual(ctx, plan.Network, prior.Network):
+	if workspaceNetworkEqual(ctx, plan.Network, prior.Network) {
 		plan.Network = prior.Network
 	}
 	return plan.object()
@@ -155,6 +154,12 @@ func (c workspacePlanChange) restartAttributes() []string {
 
 func (c workspacePlanChange) statusChanges() bool {
 	return c.name || len(c.restartAttributes()) > 0
+}
+
+func workspaceNetworkRemoval(plan, state workspaceModel) bool {
+	planned, planKnown := workspaceTemplateFromObject(plan.Template)
+	prior, stateKnown := workspaceTemplateFromObject(state.Template)
+	return planKnown && stateKnown && planned.Network.IsNull() && !prior.Network.IsNull()
 }
 
 func workspacePlanChanges(ctx context.Context, plan, state workspaceModel) workspacePlanChange {

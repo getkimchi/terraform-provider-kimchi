@@ -35,7 +35,7 @@ resource "kimchi_workspace_template" "test" {
 					resource.TestCheckResourceAttr(testResourceAddress, "cpu", "2"),
 					resource.TestCheckResourceAttr(testResourceAddress, "memory", "512Mi"),
 					resource.TestCheckResourceAttr(testResourceAddress, "storage", "4096Mi"),
-					testCheckFakeTemplate(fake, "00000000-0000-0000-0000-000000000001", func(template *fakeTemplate) error {
+					testCheckFakeTemplate(fake, func(template *fakeTemplate) error {
 						if template.CPU != "2000m" || template.Memory != "0.5Gi" || template.Storage != "4Gi" {
 							return fmt.Errorf("API quantities were not normalized: %#v", template)
 						}
@@ -283,7 +283,7 @@ resource "kimchi_workspace_template" "test" {
   name = "forbidden-create"
 }
 `,
-				ExpectError: regexp.MustCompile(`(?s)not allowed to create workspace templates.*role may only\s+allow reading.*another organization`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to create a workspace template.*role of the API key.*create workspace templates.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
 			},
 		},
 	})

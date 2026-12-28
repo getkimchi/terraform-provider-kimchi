@@ -44,12 +44,20 @@ func TestAddAPIError(t *testing.T) {
 			wantDetailParts: []string{"api_key", "KIMCHI_API_KEY"},
 		},
 		{
+			name:            "forbidden create",
+			action:          "create",
+			resourceName:    "backend",
+			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
+			wantSummary:     "Not allowed to create",
+			wantDetailParts: []string{"role of the API key", "create workspace templates", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
+		},
+		{
 			name:            "forbidden update",
 			action:          "update",
 			resourceName:    "backend",
 			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
-			wantSummary:     "Not allowed to update",
-			wantDetailParts: []string{"person or service account", "organization owner", "another organization"},
+			wantSummary:     "Not allowed to change",
+			wantDetailParts: []string{"person or service account", "organization owner", "can change it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
 		},
 		{
 			name:            "forbidden delete",
@@ -57,7 +65,7 @@ func TestAddAPIError(t *testing.T) {
 			resourceName:    "backend",
 			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
 			wantSummary:     "Not allowed to delete",
-			wantDetailParts: []string{"person or service account", "organization owner"},
+			wantDetailParts: []string{"person or service account", "organization owner", "can delete it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
 		},
 		{
 			name:            "conflict on create",

@@ -88,10 +88,10 @@ func TestAccWorkspaceCLI_SavedPlanRechecksRestartPermission(t *testing.T) {
 	cli := newWorkspaceCLI(t, workspaceIdleConfig(fake, `idle_timeout = "4h"`, ""))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
 
-	fake.setWorkspaceStatus(testWorkspaceID, "SUSPENDED")
+	fake.setWorkspaceStatus("SUSPENDED")
 	cli.write(workspaceIdleConfig(fake, `idle_timeout = "8h"`, ""))
 	cli.mustRun("plan", "-no-color", "-input=false", "-out="+cli.plan)
-	fake.setWorkspaceStatus(testWorkspaceID, "ACTIVE")
+	fake.setWorkspaceStatus("ACTIVE")
 	fake.clearRecordedRequests()
 	output, err := cli.run(context.Background(), "apply", "-auto-approve", "-no-color", "-input=false", cli.plan)
 	if err == nil || !strings.Contains(output, "Workspace restart required") || !strings.Contains(output, "allow_restart = true") {
@@ -103,10 +103,37 @@ func TestAccWorkspaceCLI_SavedPlanRechecksRestartPermission(t *testing.T) {
 	}
 }
 
+func TestAccWorkspaceCLI_ForbiddenRefreshExplainsAccessDuringPlan(t *testing.T) {
+	t.Parallel()
+	fake := newFakeAPI(t, emptyOmitted)
+	cli := newWorkspaceCLI(t, testWorkspaceBaseConfig(fake))
+	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
+	fake.setWorkspaceForbidRead(true)
+
+	output, err := cli.run(context.Background(), "plan", "-no-color", "-input=false")
+	if err == nil {
+		t.Fatalf("plan with a forbidden workspace refresh succeeded:\n%s", output)
+	}
+	normalized := strings.Join(strings.Fields(output), " ")
+	for _, fragment := range []string{
+		"Not allowed to read this workspace",
+		"Only the person or service account that created the workspace, or an organization owner, can read it.",
+		"The API key belongs to someone else with a lower role, or to another organization.",
+		serviceAccountRoleHint,
+	} {
+		if !strings.Contains(normalized, strings.Join(strings.Fields(fragment), " ")) {
+			t.Errorf("plan lacks %q:\n%s", fragment, output)
+		}
+	}
+	if strings.Contains(normalized, "Kimchi API refused the workspace request") {
+		t.Fatalf("plan retained the generic 403 message:\n%s", output)
+	}
+}
+
 func TestAccWorkspaceCLI_InterruptWhileWaitingKeepsTaintedWorkspace(t *testing.T) {
 	t.Parallel()
 	fake := newFakeAPI(t, emptyOmitted)
-	fake.setWorkspaceStatusScript(testWorkspaceID, repeatedWorkspaceStatus("INITIALIZING", 5000))
+	fake.setWorkspaceStatusScript(repeatedWorkspaceStatus("INITIALIZING", 5000))
 	cli := newWorkspaceCLI(t, testWorkspaceBaseConfig(fake))
 	cmd := cli.command("apply", "-auto-approve", "-no-color", "-input=false")
 	var output bytes.Buffer

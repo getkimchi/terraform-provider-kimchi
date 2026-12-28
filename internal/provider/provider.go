@@ -42,7 +42,7 @@ func (p *kimchiProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (p *kimchiProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = providerschema.Schema{
-		Description: "Manage Kimchi workspace templates.",
+		Description: "Manage Kimchi workspace templates and workspaces.",
 		Attributes: map[string]providerschema.Attribute{
 			"api_key": providerschema.StringAttribute{
 				Description: "Kimchi API key. May also be set with KIMCHI_API_KEY.",
@@ -57,7 +57,7 @@ func (p *kimchiProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 				Optional:    true,
 			},
 			"api_url": providerschema.StringAttribute{
-				Description: "Kimchi API base URL. May also be set with KIMCHI_API_URL. Defaults to https://api.cast.ai.",
+				Description: "Kimchi API base URL. May also be set with KIMCHI_API_URL. The EU address is https://api.eu.cast.ai. Defaults to https://api.cast.ai.",
 				Optional:    true,
 				Validators: []validator.String{
 					stringValidator{summary: "Invalid api_url", validate: validateAPIURL},

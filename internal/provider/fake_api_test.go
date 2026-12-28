@@ -140,7 +140,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprintf(w, `{"message":%q}`, err.Error())
+		_, _ = fmt.Fprintf(w, `{"message":%q}`, err.Error())
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
@@ -155,7 +155,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if f.apiKey != "" && r.Header.Get("X-API-Key") != f.apiKey {
 		w.WriteHeader(http.StatusUnauthorized)
-		fmt.Fprint(w, `{"message":"invalid API key"}`)
+		_, _ = fmt.Fprint(w, `{"message":"invalid API key"}`)
 		return
 	}
 
@@ -167,7 +167,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	const base = "/ai-optimizer/v1beta/organizations/"
 	if !strings.HasPrefix(r.URL.Path, base) {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"not found"}`)
 		return
 	}
 
@@ -179,7 +179,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"not found"}`)
 		return
 	}
 
@@ -188,7 +188,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		case http.MethodGet:
 			f.listCalled = true
 			w.WriteHeader(http.StatusInternalServerError)
-			fmt.Fprint(w, `{"message":"list must not be called"}`)
+			_, _ = fmt.Fprint(w, `{"message":"list must not be called"}`)
 		case http.MethodPost:
 			f.create(w, r)
 		default:
@@ -213,30 +213,30 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 func (f *fakeAPI) create(w http.ResponseWriter, r *http.Request) {
 	if f.forbidCreate {
 		w.WriteHeader(http.StatusForbidden)
-		fmt.Fprint(w, `{"message":"Forbidden"}`)
+		_, _ = fmt.Fprint(w, `{"message":"Forbidden"}`)
 		return
 	}
 	if f.rejectCreate400 {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"invalid template","fieldViolations":[{"field":"spec.cpu","description":"must be positive"},{"field":"spec.files","description":"too many entries"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"invalid template","fieldViolations":[{"field":"spec.cpu","description":"must be positive"},{"field":"spec.files","description":"too many entries"}]}`)
 		return
 	}
 
 	var request fakeTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprintf(w, `{"message":%q}`, err.Error())
+		_, _ = fmt.Fprintf(w, `{"message":%q}`, err.Error())
 		return
 	}
 
 	if request.Name == nil || *request.Name == "" {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"name is required","fieldViolations":[{"field":"name","description":"must not be empty"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"name is required","fieldViolations":[{"field":"name","description":"must not be empty"}]}`)
 		return
 	}
 	if f.findByName(*request.Name) != nil {
 		w.WriteHeader(http.StatusConflict)
-		fmt.Fprint(w, `{"message":"workspace template name already in use"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace template name already in use"}`)
 		return
 	}
 
@@ -260,14 +260,14 @@ func (f *fakeAPI) get(w http.ResponseWriter, id string) {
 	if f.failGetCount > 0 {
 		f.failGetCount--
 		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprint(w, `{"message":"injected get failure"}`)
+		_, _ = fmt.Fprint(w, `{"message":"injected get failure"}`)
 		return
 	}
 
 	template := f.templates[id]
 	if template == nil {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"workspace template not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace template not found"}`)
 		return
 	}
 
@@ -277,26 +277,26 @@ func (f *fakeAPI) get(w http.ResponseWriter, id string) {
 func (f *fakeAPI) update(w http.ResponseWriter, r *http.Request, id string) {
 	if f.forbidUpdate {
 		w.WriteHeader(http.StatusForbidden)
-		fmt.Fprint(w, `{"message":"Forbidden"}`)
+		_, _ = fmt.Fprint(w, `{"message":"Forbidden"}`)
 		return
 	}
 
 	template := f.templates[id]
 	if template == nil {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"workspace template not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace template not found"}`)
 		return
 	}
 
 	var request fakeTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprintf(w, `{"message":%q}`, err.Error())
+		_, _ = fmt.Fprintf(w, `{"message":%q}`, err.Error())
 		return
 	}
 	if request.Name == nil || *request.Name != template.Name {
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"message":"name is immutable","fieldViolations":[{"field":"name","description":"cannot be changed"}]}`)
+		_, _ = fmt.Fprint(w, `{"message":"name is immutable","fieldViolations":[{"field":"name","description":"cannot be changed"}]}`)
 		return
 	}
 
@@ -310,22 +310,22 @@ func (f *fakeAPI) update(w http.ResponseWriter, r *http.Request, id string) {
 func (f *fakeAPI) delete(w http.ResponseWriter, id string) {
 	if f.forbidDelete {
 		w.WriteHeader(http.StatusForbidden)
-		fmt.Fprint(w, `{"message":"Forbidden"}`)
+		_, _ = fmt.Fprint(w, `{"message":"Forbidden"}`)
 		return
 	}
 	if f.deleteReturns404 {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"workspace template not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace template not found"}`)
 		return
 	}
 	if f.templates[id] == nil {
 		w.WriteHeader(http.StatusNotFound)
-		fmt.Fprint(w, `{"message":"workspace template not found"}`)
+		_, _ = fmt.Fprint(w, `{"message":"workspace template not found"}`)
 		return
 	}
 
 	delete(f.templates, id)
-	fmt.Fprint(w, `{}`)
+	_, _ = fmt.Fprint(w, `{}`)
 }
 
 func templateFromRequest(id string, request *fakeTemplateRequest) *fakeTemplate {

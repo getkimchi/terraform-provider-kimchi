@@ -245,7 +245,7 @@ output "template" { value = kimchi_workspace_template.backend }
 	if err := os.WriteFile(filepath.Join(child, "main.tf"), []byte(childConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cli.mustRun("init", "-backend=false", "-no-color", "-input=false")
+	cli.mustRun("get", "-no-color")
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
 	if next := cli.mustRun("plan", "-no-color", "-input=false"); !strings.Contains(next, "No changes.") {
 		t.Fatalf("module-backed template did not settle:\n%s", next)

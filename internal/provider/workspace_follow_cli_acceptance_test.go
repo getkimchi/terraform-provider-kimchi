@@ -50,7 +50,7 @@ func TestAccWorkspaceCLI_TemplateMemoryChangeUpdatesBothAndWaitsForRestart(t *te
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, followedWorkspaceConfig(fake, "8192Mi", true, "backend dev"))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspaceStatus(testWorkspaceID, "ACTIVE")
+	fake.setWorkspaceStatus("ACTIVE")
 
 	cli.write(followedWorkspaceConfig(fake, "16Gi", true, "backend dev"))
 	fake.clearRecordedRequests()
@@ -62,8 +62,9 @@ func TestAccWorkspaceCLI_TemplateMemoryChangeUpdatesBothAndWaitsForRestart(t *te
 	if strings.Contains(plan, "Template change only applies to new workspaces") {
 		t.Fatalf("memory-only edit produced a creation-only warning:\n%s", plan)
 	}
-	for _, fragment := range []string{"kimchi_workspace_template.backend will be updated in-place", "kimchi_workspace.test will be updated in-place", "~ memory", `~ status             = "ACTIVE" -> (known after apply)`} {
-		if !strings.Contains(plan, fragment) {
+	normalizedPlan := strings.Join(strings.Fields(plan), " ")
+	for _, fragment := range []string{"kimchi_workspace_template.backend will be updated in-place", "kimchi_workspace.test will be updated in-place", "~ memory", `~ status = "ACTIVE" -> (known after apply)`} {
+		if !strings.Contains(normalizedPlan, fragment) {
 			t.Errorf("plan lacks %q:\n%s", fragment, plan)
 		}
 	}
@@ -162,7 +163,7 @@ func TestAccWorkspaceCLI_RestartRefusedAtApplyBeforeRenameOrPatch(t *testing.T) 
 	fake := newFakeAPI(t, emptyOmitted)
 	cli := newWorkspaceCLI(t, followedWorkspaceConfig(fake, "8Gi", false, "before"))
 	cli.mustRun("apply", "-auto-approve", "-no-color", "-input=false")
-	fake.setWorkspaceStatus(testWorkspaceID, "ACTIVE")
+	fake.setWorkspaceStatus("ACTIVE")
 	cli.write(followedWorkspaceConfig(fake, "16Gi", false, "after"))
 
 	plan := cli.mustRun("plan", "-no-color", "-input=false")

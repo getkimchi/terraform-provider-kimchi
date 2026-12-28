@@ -20,7 +20,7 @@ func TestRequestsRejectRedirectsWithoutForwardingKey(t *testing.T) {
 			t.Errorf("redirected request received API key %q", key)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"id":"tpl-1","name":"template"}`)
+		_, _ = fmt.Fprint(w, `{"id":"tpl-1","name":"template"}`)
 	}))
 	defer target.Close()
 
@@ -129,7 +129,7 @@ func TestResponseBodyTransportLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				t.Fatal(err)

@@ -17,6 +17,11 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+const (
+	ApiKeyAuthScopes = "ApiKeyAuth.Scopes"
+	BearerAuthScopes = "BearerAuth.Scopes"
+)
+
 // Defines values for WorkspaceStatus.
 const (
 	ACTIVE            WorkspaceStatus = "ACTIVE"
@@ -37,215 +42,154 @@ const (
 	IMMEDIATEDELETE         WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "IMMEDIATE_DELETE"
 )
 
-// EgressPolicy EgressPolicy describes the outbound network policy enforced by the in-pod
-//
-//	sidekick proxy: when deny_by_default is true, only `allowed` destinations
-//	pass; `denied` always takes precedence over `allowed`.
-//
-//	The operator is the authoritative validator of the entry grammar
-//	(kimchi-operator internal/domain/validate.go, ValidateEgressPolicy); the
-//	bounds below only cap request size at the API edge. Grammar violations
-//	travel to the operator, whose HTTP 400 surfaces here as InvalidArgument.
-type EgressPolicy struct {
-	// Allowed Egress destinations to allow: lowercase domains (optionally a leading
-	//  `*.` wildcard), IPv4/IPv6 CIDRs; each optionally suffixed with `:<port>`.
-	Allowed *[]string `json:"allowed,omitempty"`
-
-	// Denied Egress destinations to deny; same grammar as `allowed`, wins over it.
-	Denied *[]string `json:"denied,omitempty"`
-
-	// DenyByDefault When true (the default), only `allowed` destinations pass. Explicitly
-	//  set to false to request the default-allow posture (everything passes
-	//  except `denied`).
-	DenyByDefault *bool `json:"denyByDefault,omitempty"`
+// AnyValue defines model for AnyValue.
+type AnyValue struct {
+	ArrayValue  *ArrayValue   `json:"arrayValue,omitempty"`
+	BoolValue   *bool         `json:"boolValue,omitempty"`
+	BytesValue  *string       `json:"bytesValue,omitempty"`
+	DoubleValue *float64      `json:"doubleValue,omitempty"`
+	IntValue    *string       `json:"intValue,omitempty"`
+	KvlistValue *KeyValueList `json:"kvlistValue,omitempty"`
+	StringValue *string       `json:"stringValue,omitempty"`
 }
 
-// GoogleProtobufAny Contains an arbitrary serialized message along with a @type that describes the type of the serialized message.
+// ArrayValue defines model for ArrayValue.
+type ArrayValue struct {
+	Values *[]AnyValue `json:"values,omitempty"`
+}
+
+// EgressPolicy defines model for EgressPolicy.
+type EgressPolicy struct {
+	Allowed       *[]string `json:"allowed,omitempty"`
+	Denied        *[]string `json:"denied,omitempty"`
+	DenyByDefault *bool     `json:"denyByDefault,omitempty"`
+}
+
+// GoogleProtobufAny defines model for GoogleProtobufAny.
 type GoogleProtobufAny struct {
-	// Type The type of the serialized message.
 	Type                 *string                `json:"@type,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
-// Status The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors).
+// KeyValue defines model for KeyValue.
+type KeyValue struct {
+	Key   *string   `json:"key,omitempty"`
+	Value *AnyValue `json:"value,omitempty"`
+}
+
+// KeyValueList defines model for KeyValueList.
+type KeyValueList struct {
+	Values *[]KeyValue `json:"values,omitempty"`
+}
+
+// SecretReferences defines model for SecretReferences.
+type SecretReferences struct {
+	NoSecrets *SecretReferencesNoSecrets `json:"noSecrets,omitempty"`
+	Secrets   *SecretReferencesSecrets   `json:"secrets,omitempty"`
+}
+
+// SecretReferencesNoSecrets defines model for SecretReferences_NoSecrets.
+type SecretReferencesNoSecrets = map[string]interface{}
+
+// SecretReferencesSecrets defines model for SecretReferences_Secrets.
+type SecretReferencesSecrets struct {
+	Mappings *map[string]string `json:"mappings,omitempty"`
+}
+
+// Status defines model for Status.
 type Status struct {
-	// Code The status code, which should be an enum value of [google.rpc.Code][google.rpc.Code].
-	Code *int32 `json:"code,omitempty"`
-
-	// Details A list of messages that carry the error details.  There is a common set of message types for APIs to use.
+	Code    *int32               `json:"code,omitempty"`
 	Details *[]GoogleProtobufAny `json:"details,omitempty"`
-
-	// Message A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the [google.rpc.Status.details][google.rpc.Status.details] field, or localized by the client.
-	Message *string `json:"message,omitempty"`
+	Message *string              `json:"message,omitempty"`
 }
 
-// TemplateSpec TemplateSpec carries the preset workspace creation parameters of a
-//
-//	template. It mirrors the create-time parameters of a workspace. Unlike
-//	WorkspaceSpec, all fields are returned on read: template definitions are
-//	the catalog content. Every field is optional; fields left unset inherit
-//	the organization's workspace policy at workspace creation time.
+// TemplateSpec defines model for TemplateSpec.
 type TemplateSpec struct {
-	// ArchiveRetention Default archive retention for workspaces created from this template.
-	//  Unset inherits the organization default; "0s" makes an archived workspace
-	//  eligible on the next cleanup pass. Positive values use whole-hour
-	//  precision from 1 hour through 90 days inclusive. The value is ignored for
-	//  new workspaces while the organization does not allow template values, and
-	//  the organization default is used instead. The effective value, including
-	//  the inherited default, is snapshotted when a workspace is created; later
-	//  template edits do not change existing workspaces.
-	ArchiveRetention *string `json:"archiveRetention,omitempty"`
-
-	// Dependencies CLI tools to install globally in the sandbox at boot. Entries follow the
-	//  devkit grammar: [registry:]tool[@version], e.g. "jq", "node@22",
-	//  "npm:typescript-language-server@0.12.0".
-	Dependencies *[]string `json:"dependencies,omitempty"`
-
-	// EgressPolicy Outbound network policy applied to workspaces created from this
-	//  template, enforced by the in-pod sidekick proxy.
-	EgressPolicy *EgressPolicy `json:"egressPolicy,omitempty"`
-
-	// Files Custom files written into the sandbox filesystem at boot for workspaces
-	//  created from this template, mapped by path to content. Paths are
-	//  home-relative (under the sandbox home, on the workspace volume) and
-	//  must be clean; absolute paths, ~ and .. are not supported. Written
-	//  before dependency installation, with parent directories created on
-	//  demand. Contents must be valid UTF-8 without NUL bytes, configuration
-	//  rather than secrets (plaintext in control-plane objects). Validated at
-	//  template write time so bad definitions are rejected here instead of
-	//  breaking every later workspace created from the template. Write-time
-	//  validation enforces byte caps (64KiB per file, 112KiB JSON-encoded
-	//  across the map); the caps below count characters.
-	Files *map[string]string `json:"files,omitempty"`
-
-	// InitScript Opaque shell script executed at sandbox boot after dependency
-	//  installation on workspaces created from this template. The operator
-	//  enforces 64KiB UTF-8 bytes; the cap below counts characters. Never embed
-	//  credentials: the script is stored and returned verbatim; use secrets
-	//  instead.
-	InitScript *string `json:"initScript,omitempty"`
-
-	// Resources Resource requests. Each set field overrides the organization's workspace
-	//  sizing for that dimension; unset fields inherit the organization policy.
-	Resources *WorkspaceResources `json:"resources,omitempty"`
+	ArchiveRetention *string             `json:"archiveRetention,omitempty"`
+	Dependencies     *[]string           `json:"dependencies,omitempty"`
+	EgressPolicy     *EgressPolicy       `json:"egressPolicy,omitempty"`
+	Files            *map[string]string  `json:"files,omitempty"`
+	InitScript       *string             `json:"initScript,omitempty"`
+	Resources        *WorkspaceResources `json:"resources,omitempty"`
 }
 
-// UpdateWorkspaceRequest Request message for updating mutable workspace configuration.
+// UpdateWorkspaceRequest defines model for UpdateWorkspaceRequest.
 type UpdateWorkspaceRequest struct {
-	// Cpu New primary-container CPU request.
-	Cpu *string `json:"cpu,omitempty"`
-
-	// EgressPolicy Replacement egress policy.
-	EgressPolicy *EgressPolicy `json:"egressPolicy,omitempty"`
-
-	// Id The ID of the workspace.
-	Id string `json:"id"`
-
-	// IdleTimeout New auto-hibernation idle timeout.
-	IdleTimeout *string `json:"idleTimeout,omitempty"`
-
-	// Memory New primary-container memory request.
-	Memory *string `json:"memory,omitempty"`
-
-	// OrganizationId The ID of the organization.
-	OrganizationId string `json:"organizationId"`
-
-	// PvcSize New workspace PVC size.
-	PvcSize *string `json:"pvcSize,omitempty"`
-
-	// Reboot Whether to restart an active workspace after applying the update.
-	Reboot *bool `json:"reboot,omitempty"`
+	Cpu              *string           `json:"cpu,omitempty"`
+	EgressPolicy     *EgressPolicy     `json:"egressPolicy,omitempty"`
+	Id               string            `json:"id"`
+	IdleTimeout      *string           `json:"idleTimeout,omitempty"`
+	Memory           *string           `json:"memory,omitempty"`
+	OrganizationId   string            `json:"organizationId"`
+	PvcSize          *string           `json:"pvcSize,omitempty"`
+	Reboot           *bool             `json:"reboot,omitempty"`
+	SecretReferences *SecretReferences `json:"secretReferences,omitempty"`
 }
 
-// Workspace Workspace represents a sandbox workspace.
+// Workspace defines model for Workspace.
 type Workspace struct {
-	// Description The description of the workspace.
-	Description *string `json:"description,omitempty"`
-
-	// Id The ID of the workspace.
-	Id *string `json:"id,omitempty"`
-
-	// IdleTimeout Per-workspace auto-hibernation timeout in seconds.
-	IdleTimeout *string `json:"idleTimeout,omitempty"`
-
-	// Spec Only resolved resource values are populated on output.
-	Spec *WorkspaceSpec `json:"spec,omitempty"`
-
-	// Status Status of the workspace.
-	Status *WorkspaceStatus `json:"status,omitempty"`
-
-	// TemplateId The ID of the workspace template used at creation time.
-	TemplateId *string `json:"templateId,omitempty"`
-
-	// Uri URI for accessing the workspace via websocket.
-	Uri *string `json:"uri,omitempty"`
+	ArchiveRetention      *string           `json:"archiveRetention,omitempty"`
+	ClientType            *string           `json:"clientType,omitempty"`
+	Cluster               *string           `json:"cluster,omitempty"`
+	CreateTime            *time.Time        `json:"createTime,omitempty"`
+	CreatorId             *string           `json:"creatorId,omitempty"`
+	Description           *string           `json:"description,omitempty"`
+	HostIdentityPublicKey *string           `json:"hostIdentityPublicKey,omitempty"`
+	Id                    *string           `json:"id,omitempty"`
+	IdleTimeout           *string           `json:"idleTimeout,omitempty"`
+	Options               *WorkspaceOptions `json:"options,omitempty"`
+	OrganizationId        *string           `json:"organizationId,omitempty"`
+	PurgeTime             *time.Time        `json:"purgeTime,omitempty"`
+	SecretReferences      *SecretReferences `json:"secretReferences,omitempty"`
+	Spec                  *WorkspaceSpec    `json:"spec,omitempty"`
+	Status                *WorkspaceStatus  `json:"status,omitempty"`
+	TemplateId            *string           `json:"templateId,omitempty"`
+	TemplateName          *string           `json:"templateName,omitempty"`
+	Uri                   *string           `json:"uri,omitempty"`
 }
 
-// WorkspaceStatus Status of the workspace.
+// WorkspaceStatus defines model for Workspace.Status.
 type WorkspaceStatus string
 
-// WorkspaceResources WorkspaceResources carries workspace resource requests as Kubernetes
-//
-//	quantity strings (e.g. "500m", "1Gi"). Values must be positive.
+// WorkspaceOptions defines model for WorkspaceOptions.
+type WorkspaceOptions struct {
+	AgentApiKey *string `json:"agentApiKey,omitempty"`
+}
+
+// WorkspaceResources defines model for WorkspaceResources.
 type WorkspaceResources struct {
-	// Cpu CPU request, e.g. "500m".
-	Cpu *string `json:"cpu,omitempty"`
-
-	// Memory Memory request, e.g. "1Gi".
-	Memory *string `json:"memory,omitempty"`
-
-	// PvcSize Workspace PVC size, e.g. "20Gi".
+	Cpu     *string `json:"cpu,omitempty"`
+	Memory  *string `json:"memory,omitempty"`
 	PvcSize *string `json:"pvcSize,omitempty"`
 }
 
-// WorkspaceSpec Create-time workspace parameters; output contains only resources.
+// WorkspaceSpec defines model for WorkspaceSpec.
 type WorkspaceSpec struct {
-	// Resources Resolved resource requests.
-	Resources *WorkspaceResources `json:"resources,omitempty"`
+	Dependencies      *[]string           `json:"dependencies,omitempty"`
+	EgressPolicy      *EgressPolicy       `json:"egressPolicy,omitempty"`
+	Files             *map[string]string  `json:"files,omitempty"`
+	InitScript        *string             `json:"initScript,omitempty"`
+	Resources         *WorkspaceResources `json:"resources,omitempty"`
+	SecretMappings    *map[string]string  `json:"secretMappings,omitempty"`
+	SecretMappingsSet *bool               `json:"secretMappingsSet,omitempty"`
+	SnapshotId        *string             `json:"snapshotId,omitempty"`
 }
 
-// WorkspaceTemplate WorkspaceTemplate represents a named preset of workspace creation
-//
-//	parameters, curated by organization admins and owners.
+// WorkspaceTemplate defines model for WorkspaceTemplate.
 type WorkspaceTemplate struct {
-	// CreateTime The time when the template was created.
-	CreateTime *time.Time `json:"createTime,omitempty"`
-
-	// CreatedBy The CAST user UUID of the user who created the template. Empty when no
-	//  CAST identity mapping exists for the creator (e.g. internal service
-	//  callers).
-	CreatedBy *string `json:"createdBy,omitempty"`
-
-	// Description Free-form description of the template's purpose, shown when listing.
-	Description *string `json:"description,omitempty"`
-
-	// Id The ID of the template.
-	Id *string `json:"id,omitempty"`
-
-	// Name The name of the template, unique within the organization. Workspaces
-	//  reference templates by this name (resolve-at-create convenience) or by
-	//  ID (pinned to an exact template). Immutable after creation: to rename,
-	//  delete the template and create a new one.
-	Name *string `json:"name,omitempty"`
-
-	// OrganizationId The ID of the organization.
-	OrganizationId *string `json:"organizationId,omitempty"`
-
-	// Spec The preset workspace creation parameters.
-	Spec *TemplateSpec `json:"spec,omitempty"`
-
-	// UpdateTime The time when the template was last updated.
-	UpdateTime *time.Time `json:"updateTime,omitempty"`
-
-	// UpdatedBy The CAST user UUID of the user who last updated the template. Empty when
-	//  no CAST identity mapping exists for the updater (e.g. internal service
-	//  callers).
-	UpdatedBy *string `json:"updatedBy,omitempty"`
+	CreateTime     *time.Time    `json:"createTime,omitempty"`
+	CreatedBy      *string       `json:"createdBy,omitempty"`
+	Description    *string       `json:"description,omitempty"`
+	Id             *string       `json:"id,omitempty"`
+	Name           *string       `json:"name,omitempty"`
+	OrganizationId *string       `json:"organizationId,omitempty"`
+	Spec           *TemplateSpec `json:"spec,omitempty"`
+	UpdateTime     *time.Time    `json:"updateTime,omitempty"`
+	UpdatedBy      *string       `json:"updatedBy,omitempty"`
 }
 
 // WorkspacesAPIDeleteWorkspaceParams defines parameters for WorkspacesAPIDeleteWorkspace.
 type WorkspacesAPIDeleteWorkspaceParams struct {
-	// DeleteOption IMMEDIATE_DELETE bypasses archival and immediately deletes the workspace.
 	DeleteOption *WorkspacesAPIDeleteWorkspaceParamsDeleteOption `form:"deleteOption,omitempty" json:"deleteOption,omitempty"`
 }
 
