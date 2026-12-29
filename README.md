@@ -1,14 +1,17 @@
-# Terraform provider for Kimchi (early prototype)
+# Terraform provider for Kimchi
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
-workspace templates, workspaces, secrets and connections to image registries.
+workspace templates, workspaces, secrets, connections to image registries,
+and budgets.
 A template is a saved recipe (size, tools, network rules). A workspace is the
 cloud machine that a developer works in. A secret is a value that Kimchi adds
-to requests to one host. An image registry stores container images.
+to requests to one host. An image registry stores container images. A budget
+is a monthly spend limit (per API key, user, team or organization).
 
 **Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
-`kimchi_secret` and `kimchi_image_registry` are implemented. There is no data
-source and no list operation.
+`kimchi_secret`, `kimchi_image_registry`, `kimchi_api_key_budget`,
+`kimchi_user_budget`, `kimchi_team_budget` and `kimchi_organization_budget`
+are implemented. There is no data source and no list operation.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
