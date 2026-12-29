@@ -1162,8 +1162,12 @@ func (providerDuplicatesValidator) MarkdownDescription(ctx context.Context) stri
 
 func (providerDuplicatesValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var entries []struct {
-		Provider   types.String `tfsdk:"provider"`
-		ProviderID types.String `tfsdk:"provider_id"`
+		Provider       types.String `tfsdk:"provider"`
+		ProviderID     types.String `tfsdk:"provider_id"`
+		LimitType      types.String `tfsdk:"limit_type"`
+		BudgetLimitUSD types.String `tfsdk:"budget_limit_usd"`
+		UsageUSD       types.String `tfsdk:"usage_usd"`
+		ProviderName   types.String `tfsdk:"provider_name"`
 	}
 	if diags := req.Config.GetAttribute(ctx, path.Root("provider_budgets"), &entries); diags.HasError() {
 		return
