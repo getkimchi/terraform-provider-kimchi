@@ -3,13 +3,14 @@ package provider
 import (
 	"context"
 	"fmt"
+	"math/big"
 	"regexp"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -29,14 +30,14 @@ var budgetUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a
 // --- Shared models ---
 
 type budgetCommonModel struct {
-	ID             types.String `tfsdk:"id"`
-	OrganizationID types.String `tfsdk:"organization_id"`
-	BudgetLimitUSD types.String `tfsdk:"budget_limit_usd"`
+	ID              types.String          `tfsdk:"id"`
+	OrganizationID  types.String          `tfsdk:"organization_id"`
+	BudgetLimitUSD  types.String          `tfsdk:"budget_limit_usd"`
 	ProviderBudgets []providerBudgetModel `tfsdk:"provider_budgets"`
-	TotalSpendUSD  types.String `tfsdk:"total_spend_usd"`
-	UsagePct        types.String `tfsdk:"usage_pct"`
-	Exhausted       types.Bool   `tfsdk:"exhausted"`
-	Timeouts       timeouts.Value `tfsdk:"timeouts"`
+	TotalSpendUSD   types.String          `tfsdk:"total_spend_usd"`
+	UsagePct        types.String          `tfsdk:"usage_pct"`
+	Exhausted       types.Bool            `tfsdk:"exhausted"`
+	Timeouts        timeouts.Value        `tfsdk:"timeouts"`
 }
 
 type providerBudgetModel struct {
@@ -55,10 +56,10 @@ type apiKeyBudgetModel struct {
 
 type userBudgetModel struct {
 	budgetCommonModel
-	UserID                   types.String `tfsdk:"user_id"`
-	LimitType                types.String `tfsdk:"limit_type"`
-	ResolvedBudgetLimitUSD   types.String `tfsdk:"resolved_budget_limit_usd"`
-	ResolvedBudgetType       types.String `tfsdk:"resolved_budget_type"`
+	UserID                 types.String `tfsdk:"user_id"`
+	LimitType              types.String `tfsdk:"limit_type"`
+	ResolvedBudgetLimitUSD types.String `tfsdk:"resolved_budget_limit_usd"`
+	ResolvedBudgetType     types.String `tfsdk:"resolved_budget_type"`
 }
 
 type teamBudgetModel struct {
@@ -90,24 +91,82 @@ func expandBudgetConfig(m *budgetCommonModel) kimchiapi.BudgetConfig {
 }
 
 func flattenBudgetCommon(m *budgetCommonModel, cfg kimchiapi.BudgetConfig, status kimchiapi.BudgetStatus) {
-	m.BudgetLimitUSD = stringOrNull(cfg.BudgetLimitUSD)
+	// budget_limit_usd: config-managed. The API echoes as fixed6
+	// ("500.000000"); keep the configured representation when numerically
+	// equal, adopt the trimmed remote on drift, keep null for zero-storage.
+	if m.BudgetLimitUSD.IsNull() {
+		if v, ok := new(big.Rat).SetString(cfg.BudgetLimitUSD); !ok || v.Sign() != 0 {
+			m.BudgetLimitUSD = stringOrNull(trimLimit(cfg.BudgetLimitUSD))
+		}
+	} else if !numericEqual(m.BudgetLimitUSD.ValueString(), cfg.BudgetLimitUSD) {
+		m.BudgetLimitUSD = stringOrNull(trimLimit(cfg.BudgetLimitUSD))
+	}
+
 	m.TotalSpendUSD = stringOrNull(status.TotalSpendUSD)
 	m.UsagePct = stringOrNull(status.UsagePct)
 	m.Exhausted = types.BoolValue(status.Exhausted)
 
-	// Absent provider budgets stay null (never an empty list).
-	var budgets []providerBudgetModel
+	// provider_budgets: preserve the plan's null-vs-empty distinction.
+	// A remote list that became empty while entries were configured is
+	// drift and surfaces (the remote is authoritative).
+	if len(cfg.ProviderBudgets) == 0 {
+		if len(m.ProviderBudgets) > 0 {
+			m.ProviderBudgets = nil
+		}
+		return
+	}
+	merged := make([]providerBudgetModel, 0, len(cfg.ProviderBudgets))
 	for _, p := range cfg.ProviderBudgets {
-		budgets = append(budgets, providerBudgetModel{
+		entry := providerBudgetModel{
 			Provider:       stringOrNull(p.Provider),
 			ProviderID:     stringOrNull(p.ProviderID),
 			LimitType:      types.StringValue(string(p.LimitType)),
 			BudgetLimitUSD: stringOrNull(p.BudgetLimitUSD),
 			UsageUSD:       stringOrNull(p.UsageUSD),
 			ProviderName:   stringOrNull(p.ProviderName),
-		})
+		}
+		// Keep the configured entry's representation when the remote is
+		// numerically equal (the fixed6 echo).
+		for _, c := range m.ProviderBudgets {
+			if sameFakeProviderEntry(c, entry) {
+				if numericEqual(c.BudgetLimitUSD.ValueString(), p.BudgetLimitUSD) {
+					entry.BudgetLimitUSD = c.BudgetLimitUSD
+				}
+				break
+			}
+		}
+		merged = append(merged, entry)
 	}
-	m.ProviderBudgets = budgets
+	m.ProviderBudgets = merged
+}
+
+// numericEqual compares two decimal strings numerically ("500.00" equals
+// "500.000000"). Unparseable values compare by string.
+func numericEqual(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ra, okA := new(big.Rat).SetString(a)
+	rb, okB := new(big.Rat).SetString(b)
+	return okA && okB && ra.Cmp(rb) == 0
+}
+
+// trimLimit strips trailing fractional zeros ("500.000000" -> "500").
+func trimLimit(s string) string {
+	if !strings.Contains(s, ".") {
+		return s
+	}
+	return strings.TrimRight(strings.TrimRight(s, "0"), ".")
+}
+
+// sameFakeProviderEntry reports whether two entries identify the same provider.
+func sameFakeProviderEntry(a, b providerBudgetModel) bool {
+	ap, bp := a.Provider.ValueString(), b.Provider.ValueString()
+	aid, bid := a.ProviderID.ValueString(), b.ProviderID.ValueString()
+	if ap != "" || bp != "" {
+		return ap == bp
+	}
+	return aid != "" && aid == bid
 }
 
 func stringOrNull(s string) types.String {
@@ -145,15 +204,19 @@ func (r *apiKeyBudgetResource) Metadata(_ context.Context, req resource.Metadata
 func (r *apiKeyBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := commonBudgetAttributes()
 	attrs["api_key_id"] = schema.StringAttribute{
-		Description:      "ID of the API key whose spend this budget limits. Changing it forces replacement.",
-		Required:         true,
-		PlanModifiers:    []planmodifier.String{stringplanmodifier.RequiresReplace()},
+		Description:   "ID of the API key whose spend this budget limits. Changing it forces replacement.",
+		Required:      true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the spend budget of one API key: the total limit in USD and optional per-provider limits.",
 		Attributes:  attrs,
 		Blocks:      map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
 	}
+}
+
+func (r *apiKeyBudgetResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{providerDuplicatesValidator{}}
 }
 
 func (r *apiKeyBudgetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -289,9 +352,9 @@ func (r *userBudgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 		Validators:  []validator.String{budgetLimitValidator{}},
 	}
 	attrs["user_id"] = schema.StringAttribute{
-		Description:      "ID of the user whose spend this budget limits. Changing it forces replacement.",
-		Required:         true,
-		PlanModifiers:    []planmodifier.String{stringplanmodifier.RequiresReplace()},
+		Description:   "ID of the user whose spend this budget limits. Changing it forces replacement.",
+		Required:      true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 	}
 	attrs["limit_type"] = schema.StringAttribute{
 		Description: "How the overall limit of this user is determined: \"capped\", \"unlimited\" or \"inherit\".",
@@ -311,7 +374,15 @@ func (r *userBudgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Manages the spend budget of one user.",
 		Attributes:  attrs,
-		Blocks:     map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
+		Blocks:      map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
+	}
+}
+
+func (r *userBudgetResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		userZeroLimitValidator{},
+		userLimitForbidValidator{},
+		providerDuplicatesValidator{},
 	}
 }
 
@@ -460,10 +531,10 @@ func (r *teamBudgetResource) Metadata(_ context.Context, req resource.MetadataRe
 func (r *teamBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := commonBudgetAttributes()
 	attrs["team_id"] = schema.StringAttribute{
-		Description:      "ID of the team whose spend this budget limits. Changing it forces replacement.",
-		Required:         true,
-		PlanModifiers:    []planmodifier.String{stringplanmodifier.RequiresReplace()},
-		Validators:       []validator.String{uuidValidator{}},
+		Description:   "ID of the team whose spend this budget limits. Changing it forces replacement.",
+		Required:      true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+		Validators:    []validator.String{uuidValidator{}},
 	}
 	attrs["budget_type"] = schema.StringAttribute{
 		Description: "How budget spend is tracked: \"per_user\" or \"pooled\".",
@@ -474,8 +545,12 @@ func (r *teamBudgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Manages the spend budget of one team.",
 		Attributes:  attrs,
-		Blocks:     map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
+		Blocks:      map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
 	}
+}
+
+func (r *teamBudgetResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{providerDuplicatesValidator{}}
 }
 
 func (r *teamBudgetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -615,16 +690,20 @@ func (r *organizationBudgetResource) Metadata(_ context.Context, req resource.Me
 func (r *organizationBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := commonBudgetAttributes()
 	attrs["budget_type"] = schema.StringAttribute{
-		Description:      "How budget spend is tracked. Also identifies the budget: an organization holds one budget per type. Changing it forces replacement.",
-		Required:         true,
-		Validators:       []validator.String{budgetTypeValidator{}},
-		PlanModifiers:    []planmodifier.String{stringplanmodifier.RequiresReplace()},
+		Description:   "How budget spend is tracked. Also identifies the budget: an organization holds one budget per type. Changing it forces replacement.",
+		Required:      true,
+		Validators:    []validator.String{budgetTypeValidator{}},
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages one organization spend budget (per budget type).",
 		Attributes:  attrs,
-		Blocks:     map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
+		Blocks:      map[string]schema.Block{"timeouts": timeouts.BlockAll(ctx)},
 	}
+}
+
+func (r *organizationBudgetResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{providerDuplicatesValidator{}}
 }
 
 func (r *organizationBudgetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -747,15 +826,15 @@ func (r *organizationBudgetResource) ImportState(ctx context.Context, req resour
 func commonBudgetAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"id": schema.StringAttribute{
-			Description:    "Budget identifier: the owner key.",
-			Computed:       true,
-			PlanModifiers:  []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			Description:   "Budget identifier: the owner key.",
+			Computed:      true,
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"organization_id": schema.StringAttribute{
-			Description:      "Organization ID. Defaults to the provider-resolved organization. Changing it forces replacement.",
-			Optional:          true,
-			Computed:          true,
-			PlanModifiers:    []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured(), stringplanmodifier.UseStateForUnknown()},
+			Description:   "Organization ID. Defaults to the provider-resolved organization. Changing it forces replacement.",
+			Optional:      true,
+			Computed:      true,
+			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured(), stringplanmodifier.UseStateForUnknown()},
 		},
 		"budget_limit_usd": schema.StringAttribute{
 			Description: "Maximum allowed spend in USD across all providers (decimal string).",
@@ -766,6 +845,7 @@ func commonBudgetAttributes() map[string]schema.Attribute {
 			Description: "Optional per-provider limits enforced in addition to the total budget.",
 			Optional:    true,
 			NestedObject: schema.NestedAttributeObject{
+				Validators: []validator.Object{providerEntryValidator{}},
 				Attributes: map[string]schema.Attribute{
 					"provider": schema.StringAttribute{
 						Description: "Canonical provider slug (e.g. \"openai\"). Set either this or provider_id.",
@@ -935,5 +1015,177 @@ func (uuidValidator) ValidateString(_ context.Context, req validator.StringReque
 	}
 	if !budgetUUIDPattern.MatchString(req.ConfigValue.ValueString()) {
 		resp.Diagnostics.AddError("Invalid value", "must be a UUID")
+	}
+}
+
+// --- Additional validators (ported from the original implementation) ---
+
+// userZeroLimitValidator rejects budget_limit_usd "0" with limit_type
+// "capped": the API converts a zero cap to unlimited, causing an
+// inconsistent apply.
+type userZeroLimitValidator struct{}
+
+func (userZeroLimitValidator) Description(_ context.Context) string {
+	return "budget_limit_usd \"0\" means unlimited for user budgets: set limit_type = \"unlimited\" instead"
+}
+
+func (userZeroLimitValidator) MarkdownDescription(ctx context.Context) string {
+	return userZeroLimitValidator{}.Description(ctx)
+}
+
+func (userZeroLimitValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var limit, limitType types.String
+	if diags := req.Config.GetAttribute(ctx, path.Root("budget_limit_usd"), &limit); diags.HasError() {
+		return
+	}
+	if diags := req.Config.GetAttribute(ctx, path.Root("limit_type"), &limitType); diags.HasError() {
+		return
+	}
+	lt := limitType.ValueString()
+	if limitType.IsNull() {
+		lt = "capped"
+	}
+	if limitType.IsUnknown() {
+		return
+	}
+	if lt != "capped" || limit.IsNull() || limit.IsUnknown() {
+		return
+	}
+	if v, ok := new(big.Rat).SetString(limit.ValueString()); ok && v.Sign() == 0 {
+		resp.Diagnostics.AddError("Invalid budget_limit_usd",
+			"A zero cap is not representable for user budgets: the API converts it to unlimited. "+
+				"Set limit_type = \"unlimited\" and remove budget_limit_usd instead.")
+	}
+}
+
+// userLimitForbidValidator rejects budget_limit_usd alongside limit_type
+// "unlimited" or "inherit": the API ignores and stores zero, causing an
+// inconsistent apply.
+type userLimitForbidValidator struct{}
+
+func (userLimitForbidValidator) Description(_ context.Context) string {
+	return "budget_limit_usd must not be set when limit_type is \"unlimited\" or \"inherit\""
+}
+
+func (userLimitForbidValidator) MarkdownDescription(ctx context.Context) string {
+	return userLimitForbidValidator{}.Description(ctx)
+}
+
+func (userLimitForbidValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var limit, limitType types.String
+	if diags := req.Config.GetAttribute(ctx, path.Root("budget_limit_usd"), &limit); diags.HasError() {
+		return
+	}
+	if diags := req.Config.GetAttribute(ctx, path.Root("limit_type"), &limitType); diags.HasError() {
+		return
+	}
+	if limitType.IsUnknown() {
+		return
+	}
+	lt := limitType.ValueString()
+	if limitType.IsNull() {
+		lt = "capped"
+	}
+	if lt == "capped" || limit.IsNull() || limit.IsUnknown() {
+		return
+	}
+	resp.Diagnostics.AddError("Invalid budget_limit_usd",
+		"budget_limit_usd is ignored when limit_type is "+lt+": the API stores no cap. "+
+			"Remove budget_limit_usd, or set limit_type = \"capped\".")
+}
+
+// providerEntryValidator validates one provider_budgets entry: provider
+// XOR provider_id, provider_id must be a UUID, capped entries need a
+// budget_limit_usd, and provider_id entries accept only capped or unlimited.
+type providerEntryValidator struct{}
+
+func (providerEntryValidator) Description(_ context.Context) string {
+	return "exactly one of provider or provider_id must be set; provider_id entries accept only capped or unlimited limits; capped entries require budget_limit_usd"
+}
+
+func (providerEntryValidator) MarkdownDescription(ctx context.Context) string {
+	return providerEntryValidator{}.Description(ctx)
+}
+
+func (providerEntryValidator) ValidateObject(_ context.Context, req validator.ObjectRequest, resp *validator.ObjectResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	attrs := req.ConfigValue.Attributes()
+	provider, _ := attrs["provider"].(types.String)
+	providerID, _ := attrs["provider_id"].(types.String)
+	limitType, _ := attrs["limit_type"].(types.String)
+	limit, _ := attrs["budget_limit_usd"].(types.String)
+
+	hasProvider := !provider.IsNull() && !provider.IsUnknown() && provider.ValueString() != ""
+	hasProviderID := !providerID.IsNull() && !providerID.IsUnknown() && providerID.ValueString() != ""
+
+	switch {
+	case hasProvider && hasProviderID:
+		resp.Diagnostics.AddError("Invalid provider_budgets entry", "sets both provider and provider_id: set exactly one")
+		return
+	case !hasProvider && !hasProviderID:
+		resp.Diagnostics.AddError("Invalid provider_budgets entry", "either provider or provider_id must be set")
+		return
+	}
+
+	if hasProviderID {
+		if !budgetUUIDPattern.MatchString(providerID.ValueString()) {
+			resp.Diagnostics.AddError("Invalid provider_budgets entry", fmt.Sprintf("provider_id %q is not a UUID", providerID.ValueString()))
+			return
+		}
+		if !limitType.IsUnknown() {
+			if lt := limitType.ValueString(); lt != "capped" && lt != "unlimited" {
+				resp.Diagnostics.AddError("Invalid provider_budgets entry", "entries with a provider_id must be capped or unlimited")
+				return
+			}
+		}
+	}
+
+	if !limitType.IsUnknown() && limitType.ValueString() == "capped" &&
+		(limit.IsNull() || limit.IsUnknown() || limit.ValueString() == "") {
+		resp.Diagnostics.AddError("Invalid provider_budgets entry", "budget_limit_usd is required when limit_type is capped")
+	}
+}
+
+// providerDuplicatesValidator rejects duplicate provider slugs/IDs within
+// one budget's provider_budgets (the API enforces uniqueness).
+type providerDuplicatesValidator struct{}
+
+func (providerDuplicatesValidator) Description(_ context.Context) string {
+	return "each provider may appear in only one provider_budgets entry"
+}
+
+func (providerDuplicatesValidator) MarkdownDescription(ctx context.Context) string {
+	return providerDuplicatesValidator{}.Description(ctx)
+}
+
+func (providerDuplicatesValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var entries []struct {
+		Provider   types.String `tfsdk:"provider"`
+		ProviderID types.String `tfsdk:"provider_id"`
+	}
+	if diags := req.Config.GetAttribute(ctx, path.Root("provider_budgets"), &entries); diags.HasError() {
+		return
+	}
+	seenSlug := map[string]bool{}
+	seenID := map[string]bool{}
+	for _, e := range entries {
+		if !e.Provider.IsNull() && !e.Provider.IsUnknown() && e.Provider.ValueString() != "" {
+			if seenSlug[e.Provider.ValueString()] {
+				resp.Diagnostics.AddError("Invalid provider_budgets entry",
+					fmt.Sprintf("provider %q is listed more than once: each provider may appear in only one entry", e.Provider.ValueString()))
+				return
+			}
+			seenSlug[e.Provider.ValueString()] = true
+		}
+		if !e.ProviderID.IsNull() && !e.ProviderID.IsUnknown() && e.ProviderID.ValueString() != "" {
+			if seenID[e.ProviderID.ValueString()] {
+				resp.Diagnostics.AddError("Invalid provider_budgets entry",
+					fmt.Sprintf("provider_id %s is listed more than once: each provider may appear in only one entry", e.ProviderID.ValueString()))
+				return
+			}
+			seenID[e.ProviderID.ValueString()] = true
+		}
 	}
 }

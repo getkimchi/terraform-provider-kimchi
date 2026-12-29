@@ -100,6 +100,7 @@ type fakeAPI struct {
 	workspaces           map[string]*fakeWorkspace
 	secrets              map[string]*fakeSecret
 	imageRegistries      map[string]*fakeImageRegistry
+	budgets              map[string]*fakeBudget
 	secretOptions        fakeSecretOptions
 	imageRegistryOptions fakeImageRegistryOptions
 	workspaceOptions     fakeWorkspaceOptions
@@ -202,6 +203,12 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) >= 2 && parts[1] == "image-registries" {
 		f.serveImageRegistries(w, r, parts)
+		return
+	}
+	// Budget endpoints: api-keys/{id}/budget, users/{id}/budget,
+	// teams/{id}/budget, and the org-level budget.
+	if key := budgetOwnerKey(r); key != "" {
+		f.serveBudgets(w, r, key)
 		return
 	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {
