@@ -49,7 +49,7 @@ func TestAddAPIError(t *testing.T) {
 			resourceName:    "backend",
 			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
 			wantSummary:     "Not allowed to create",
-			wantDetailParts: []string{"role of the API key", "create workspace templates", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
+			wantDetailParts: []string{"role of the API key", "create workspace templates", "Access control > Service accounts", "a new one is a Viewer", "Member is enough."},
 		},
 		{
 			name:            "forbidden update",
@@ -57,7 +57,7 @@ func TestAddAPIError(t *testing.T) {
 			resourceName:    "backend",
 			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
 			wantSummary:     "Not allowed to change",
-			wantDetailParts: []string{"person or service account", "organization owner", "can change it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
+			wantDetailParts: []string{"person or service account", "organization owner", "can change it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Member is enough for what it creates itself", "Owner also covers what others created"},
 		},
 		{
 			name:            "forbidden delete",
@@ -65,7 +65,7 @@ func TestAddAPIError(t *testing.T) {
 			resourceName:    "backend",
 			err:             &kimchiapi.APIError{StatusCode: 403, Message: "Forbidden"},
 			wantSummary:     "Not allowed to delete",
-			wantDetailParts: []string{"person or service account", "organization owner", "can delete it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Owner is enough"},
+			wantDetailParts: []string{"person or service account", "organization owner", "can delete it", "someone else with a lower role", "another organization", "Access control > Service accounts", "a new one is a Viewer", "Member is enough for what it creates itself", "Owner also covers what others created"},
 		},
 		{
 			name:            "conflict on create",

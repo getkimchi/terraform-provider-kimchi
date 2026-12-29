@@ -179,7 +179,7 @@ resource "kimchi_workspace" "test" {
 		{name: "limit", prepare: func(fake *fakeAPI) { fake.setWorkspaceLimit(true) }, config: testWorkspaceBaseConfig,
 			message: `raise[[:space:]]+the[[:space:]]+limit`},
 		{name: "forbidden", prepare: func(fake *fakeAPI) { fake.setWorkspaceForbidCreate(true) }, config: testWorkspaceBaseConfig,
-			message: `(?s)Not allowed to create a workspace.*role of the API key.*create workspaces.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`},
+			message: `(?s)Not allowed to create a workspace.*role of the API key.*create workspaces.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Member[[:space:]]+is[[:space:]]+enough[.]`},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			fake := newFakeAPI(t, emptyOmitted)

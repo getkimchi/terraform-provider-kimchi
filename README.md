@@ -1,11 +1,13 @@
 # Terraform provider for Kimchi (early prototype)
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
-workspace templates and workspaces. A template is a saved recipe (size, tools,
-network rules). A workspace is the cloud machine that a developer works in.
+workspace templates, workspaces and secrets. A template is a saved recipe (size,
+tools, network rules). A workspace is the cloud machine that a developer works
+in. A secret is a value that Kimchi adds to requests to one host.
 
-**Status: early prototype.** `kimchi_workspace_template` and `kimchi_workspace`
-are implemented. There is no data source and no list operation.
+**Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`
+and `kimchi_secret` are implemented. There is no data source and no list
+operation.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
@@ -14,7 +16,8 @@ Terraform compares your configuration with the resources that exist.
 ## Requirements
 
 - Go 1.26.0 or later (to build)
-- Terraform 1.6 or later (tested with 1.6.6, 1.9.8 and 1.17.3)
+- Terraform 1.6 or later; `kimchi_secret` needs 1.11 or later (tested with
+  1.6.6, 1.9.8, 1.11.4 and 1.17.3)
 - A Kimchi API key for real use; tests with the fake API need no credentials
   and do not contact Kimchi
 
@@ -115,9 +118,12 @@ are unknown at plan time produce an error.
 copies configuration into saved plan files, so putting the key in a `.tf` file
 can expose it to anyone who can read those files.
 
-For a pipeline, use a service account with the Owner role. A new service
-account is a Viewer and can neither create nor change anything; change its
-role in the console under Access control > Service accounts.
+For a pipeline, use a service account with the Member role. It can create
+templates, workspaces and secrets, and change what it created itself. It
+needs the Owner role only for templates and workspaces that somebody else
+created. A new service account is a Viewer and can neither create nor change
+anything; change its role in the console under Access control > Service
+accounts.
 
 ## Resource `kimchi_workspace_template`
 
@@ -272,6 +278,91 @@ Apply waits until Kimchi says twice in a row that the workspace is ready
 package was installed or that the startup script succeeded. The **Logs** tab on
 the workspace's page in the Kimchi console shows that.
 
+## Resource `kimchi_secret`
+
+A secret stores a value that Kimchi adds only to requests for one host.
+
+```hcl
+resource "kimchi_secret" "api" {
+  name         = "api-token"
+  host         = "api.example.com"
+  value        = var.api_token
+  available_to = "me"
+
+  header = { name = "Authorization" }
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `id` | computed string | Stable identifier. It does not change during an update. |
+| `name` | required string | 1–255 characters, with at least one non-space character. Shown in the console and stored exactly as written. It does not have to be unique. |
+| `host` | required string | 1–255 lowercase characters, without spaces, a URL scheme, a port or a path. A wildcard is allowed only at the beginning, as in `*.example.com`. A wildcard host also covers the domain itself: `*.example.com` matches `example.com`. |
+| `value` | required, write-only string | 1–4096 characters. Sensitive; Terraform 1.11 or later is required. |
+| `available_to` | required string | `"organization"` or `"me"`; there is deliberately no default. |
+| `header` | optional object | `name` is the required, non-empty header name. `format` is optional and computed, defaults to `"Bearer {}"`, and must contain `{}` exactly once. |
+| `basic_auth` | optional object | `username` is the required, non-empty basic-auth user name. The secret value is the password. |
+| `query_parameter` | optional object | `name` is the required, non-empty query parameter name. |
+| `value_updated_at` | computed string | Time at which Terraform last sent the secret value. |
+
+Set exactly one of `header`, `basic_auth` and `query_parameter`.
+
+A workspace sees only a placeholder in an environment variable named after the
+secret: `github-token` becomes `GITHUB_TOKEN`, and a secret for `github.com`
+becomes `GH_TOKEN`. Programs use that variable. The variable name is fixed
+when a workspace gets the secret. After a rename, existing workspaces keep the
+old variable name and new workspaces use the new one. Kimchi puts the real value
+into requests to `host`, and only there: into the named header, as the basic
+auth password, or into the query parameter.
+
+`available_to = "organization"` makes the secret available to everyone in the
+organization. `"me"` limits it to the person or service account whose API key
+created it.
+
+Only the person or service account that created a secret can change or delete
+it. An organization owner cannot. So always run Terraform for a secret with the
+same identity; for a pipeline, let its service account create the secret from the
+start. To move a secret to another identity, destroy it with the old API key and
+create it with the new one.
+
+The value itself never appears in state or in what the provider reports.
+Terraform stores a salted hash in private resource state to notice a change;
+the value cannot be read back from that hash. A short or easily guessed value
+could still be guessed from it, so protect the state file as usual. A value that
+is different on every run is sent on every apply.
+
+Use an ephemeral variable or an ephemeral resource, for example one that reads
+from a vault. A value written directly into a `.tf` file or passed as an
+ordinary variable can still end up in a saved plan file; that is how Terraform
+works. Read files with `trimspace(file("token.txt"))`: a line break at the end
+breaks a header.
+
+## What Terraform does to a secret
+
+Changing `name`, `host`, the injection kind, `available_to` or `value` updates
+the same secret; none of these changes replaces it.
+
+| When | What changes | What Terraform does |
+|---|---|---|
+| You edit the secret | `name` | Renames the same secret in place and sends the value again. |
+| You edit the secret | `value` | Sends the new value. Running workspaces use it at once. `value_updated_at` changes. |
+| You edit the secret | `host` or injection kind | Updates the same secret and sends the value again. A running workspace gets the new host or kind after a restart; hibernate and wake is enough. |
+| You edit the secret | `available_to` | Changes who may use the same secret. Its ID does not change. Changing only `available_to` does not send the value. |
+| You create a workspace | Secrets available to it | A new workspace gets all secrets that its owner may use. |
+| You create a secret | Existing workspaces | They do not get the new secret. When one configuration creates both, use `depends_on = [kimchi_secret.api]` in the workspace so the secret exists first. |
+| Someone changes it elsewhere | Secret | The next plan warns. Terraform cannot see whether the value changed, so the apply sends the configured value again. |
+| Someone deletes it elsewhere | Existence | The next apply creates the secret again. |
+| You run `terraform destroy` | Existence | Deletes the secret at once, also for running workspaces. |
+| You import it by ID | State | The first apply sends the configured value because Kimchi never shows a value. Only header, basic-auth and query-parameter secrets can be imported. |
+
+Import an existing secret by ID:
+
+```sh
+terraform import kimchi_secret.api <secret-id>
+```
+
+See `examples/secret` for a complete example and its Terraform tests.
+
 ## Tests
 
 ```sh
@@ -303,9 +394,9 @@ If none is available, install Terraform or set its path explicitly:
 make testacc TF_ACC_TERRAFORM_PATH=/path/to/terraform
 ```
 
-The acceptance tests cover empty API fields, drift, import, replacement,
-network removal, ended workspaces, restart rules, deletion, error messages,
-and workspace readiness.
+The acceptance tests cover empty API fields, secret updates, values that never
+show up, drift, import, replacement, network removal, ended workspaces, restart
+rules, deletion, error messages, and workspace readiness.
 
 ### Test with Terraform
 
@@ -327,8 +418,8 @@ has six runs: create, change memory, change packages and rename the workspace,
 plus two runs that check that nothing is left to change after creating and
 after changing the memory. The test also checks that memory updates and
 renaming keep the same workspace, and that package-only template changes leave
-it alone. The template example has its own test suite in
-`examples/template`.
+it alone. The template and secret examples have their own test suites in
+`examples/template` and `examples/secret`.
 
 The workspace test starts a real machine for a few minutes, which may cost
 money. At the end it deletes its workspace and template for good. If a test was
@@ -343,6 +434,7 @@ interrupted, delete anything with those test names in the Kimchi console.
   authentication, organization lookup, error and retry logic
 - `examples/template` – a workspace template and its Terraform tests
 - `examples/workspace` – a template, a workspace, and their Terraform tests
+- `examples/secret` – a secret and its Terraform tests
 
 ## License
 

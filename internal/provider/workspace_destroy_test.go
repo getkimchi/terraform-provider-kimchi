@@ -173,7 +173,7 @@ func TestAccWorkspace_DeleteForbiddenMessage(t *testing.T) {
 				PreConfig:   func() { fake.setWorkspaceForbidDelete(true) },
 				Config:      config,
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`(?s)Not allowed to delete this workspace.*Only the person or service account.*can delete it.*lower[[:space:]]+role.*another organization.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to delete this workspace.*Only the person or service account.*can delete it.*lower[[:space:]]+role.*another organization.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Member[[:space:]]+is[[:space:]]+enough[[:space:]]+for[[:space:]]+what[[:space:]]+it[[:space:]]+creates[[:space:]]+itself.*Owner[[:space:]]+also[[:space:]]+covers[[:space:]]+what[[:space:]]+others[[:space:]]+created`),
 			},
 			{
 				PreConfig: func() { fake.setWorkspaceForbidDelete(false) },
