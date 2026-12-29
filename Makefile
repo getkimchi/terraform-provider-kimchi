@@ -39,3 +39,7 @@ lint:
 
 generate:
 	go generate ./...
+
+.PHONY: generate
+generate:
+	go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-name kimchi
