@@ -2,10 +2,12 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -78,6 +80,36 @@ func findTerraform(t *testing.T) string {
 	}
 	t.Fatal("terraform not found: set TF_ACC_TERRAFORM_PATH to the Terraform binary, put terraform on PATH, or install it at ~/.local/bin/terraform")
 	return ""
+}
+
+func requireTerraformAtLeast(t *testing.T, terraformPath string, major, minor int) {
+	t.Helper()
+	output, err := exec.Command(terraformPath, "version", "-json").Output()
+	if err != nil {
+		t.Fatalf("terraform version: %v", err)
+	}
+	var version struct {
+		TerraformVersion string `json:"terraform_version"`
+	}
+	if err := json.Unmarshal(output, &version); err != nil {
+		t.Fatalf("terraform version: %v", err)
+	}
+	parts := strings.SplitN(version.TerraformVersion, ".", 3)
+	if len(parts) < 2 {
+		t.Fatalf("unexpected Terraform version %q", version.TerraformVersion)
+	}
+	minorDigits := strings.FieldsFunc(parts[1], func(r rune) bool { return r < '0' || r > '9' })
+	if len(minorDigits) != 1 {
+		t.Fatalf("unexpected Terraform version %q", version.TerraformVersion)
+	}
+	actualMajor, majorErr := strconv.Atoi(parts[0])
+	actualMinor, minorErr := strconv.Atoi(minorDigits[0])
+	if majorErr != nil || minorErr != nil {
+		t.Fatalf("unexpected Terraform version %q", version.TerraformVersion)
+	}
+	if actualMajor < major || (actualMajor == major && actualMinor < minor) {
+		t.Skipf("write-only attributes need Terraform %d.%d or later", major, minor)
+	}
 }
 
 func cleanTerraformEnvironment() []string {

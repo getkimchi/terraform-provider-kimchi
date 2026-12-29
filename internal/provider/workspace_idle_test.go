@@ -115,7 +115,7 @@ func TestAccWorkspace_RefusedPatchIsNotRetried(t *testing.T) {
 	for _, scenario := range []struct {
 		status  int
 		message string
-	}{{400, `workspace patch refused`}, {403, `(?s)Not allowed to change this workspace.*Only the person or service account.*can change it.*lower[[:space:]]+role.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`}, {429, `(?s)Workspace limit reached.*workspace patch refused.*smaller template`}} {
+	}{{400, `workspace patch refused`}, {403, `(?s)Not allowed to change this workspace.*Only the person or service account.*can change it.*lower[[:space:]]+role.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Member[[:space:]]+is[[:space:]]+enough[[:space:]]+for[[:space:]]+what[[:space:]]+it[[:space:]]+creates[[:space:]]+itself.*Owner[[:space:]]+also[[:space:]]+covers[[:space:]]+what[[:space:]]+others[[:space:]]+created`}, {429, `(?s)Workspace limit reached.*workspace patch refused.*smaller template`}} {
 		t.Run(fmt.Sprint(scenario.status), func(t *testing.T) {
 			fake := newFakeAPI(t, emptyOmitted)
 			resource.ParallelTest(t, resource.TestCase{

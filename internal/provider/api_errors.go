@@ -11,14 +11,17 @@ import (
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
 
-const serviceAccountRoleHint = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer, and Owner is enough."
+const (
+	serviceAccountRoleHint       = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer. Member is enough for what it creates itself, Owner also covers what others created."
+	serviceAccountCreateRoleHint = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer. Member is enough."
+)
 
 func forbiddenExistingResourceDetail(resourceType, action string) string {
 	return fmt.Sprintf("Only the person or service account that created the %s, or an organization owner, can %s it. The API key belongs to someone else with a lower role, or to another organization. %s", resourceType, action, serviceAccountRoleHint)
 }
 
 func forbiddenCreateDetail(resourceType string) string {
-	return fmt.Sprintf("The role of the API key may not allow it to create %s. %s", resourceType, serviceAccountRoleHint)
+	return fmt.Sprintf("The role of the API key may not allow it to create %s. %s", resourceType, serviceAccountCreateRoleHint)
 }
 
 func addAPIBadRequest(diags *diag.Diagnostics, summary string, apiErr *kimchiapi.APIError) {
@@ -48,7 +51,7 @@ func addAPIUnauthorized(diags *diag.Diagnostics) {
 	)
 }
 
-func workspaceErrorStatus(err error) int {
+func apiErrorStatus(err error) int {
 	var apiErr *kimchiapi.APIError
 	if errors.As(err, &apiErr) {
 		return apiErr.StatusCode
@@ -56,12 +59,12 @@ func workspaceErrorStatus(err error) int {
 	return 0
 }
 
-func unclearWorkspaceWrite(err error) bool {
+func unclearAPIWrite(err error) bool {
 	var transportErr *kimchiapi.TransportError
 	if errors.As(err, &transportErr) {
 		return true
 	}
-	return workspaceErrorStatus(err) >= 500
+	return apiErrorStatus(err) >= 500
 }
 
 func addWorkspaceDeletedOutsideTerraform(diags *diag.Diagnostics) {
@@ -69,11 +72,11 @@ func addWorkspaceDeletedOutsideTerraform(diags *diag.Diagnostics) {
 }
 
 func addWorkspaceTemplateReadError(diags *diag.Diagnostics, err error) {
-	if workspaceErrorStatus(err) == http.StatusUnauthorized {
+	if apiErrorStatus(err) == http.StatusUnauthorized {
 		addAPIUnauthorized(diags)
 		return
 	}
-	if workspaceErrorStatus(err) == http.StatusNotFound {
+	if apiErrorStatus(err) == http.StatusNotFound {
 		diags.AddError("Workspace template not found", "The template with this ID does not exist in this organization.")
 		return
 	}
@@ -88,7 +91,7 @@ func addWorkspaceCreateError(diags *diag.Diagnostics, name string, err error) {
 	var apiErr *kimchiapi.APIError
 	isAPIError := errors.As(err, &apiErr)
 	switch {
-	case unclearWorkspaceWrite(err) || !isAPIError:
+	case unclearAPIWrite(err) || !isAPIError:
 		addWorkspaceUnclearCreateError(diags, name, err)
 	case apiErr.StatusCode == http.StatusNotFound:
 		addWorkspaceTemplateReadError(diags, err)
@@ -109,7 +112,7 @@ func addWorkspaceLimitError(diags *diag.Diagnostics, apiErr *kimchiapi.APIError)
 // is appended to a 400 refusal's detail after an empty line; pass it when the
 // request contained a change the API is known to refuse.
 func addWorkspaceUpdateError(diags *diag.Diagnostics, err error, followUp string) {
-	if unclearWorkspaceWrite(err) {
+	if unclearAPIWrite(err) {
 		diags.AddError("Workspace change may have been applied", fmt.Sprintf("The update did not receive a clear answer: %v\n\nThe change may or may not have been made. Running Terraform again checks first. Terraform did not repeat the write or try different fields.", err))
 		return
 	}

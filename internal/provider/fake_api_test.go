@@ -89,10 +89,13 @@ type fakeAPI struct {
 	mu               sync.Mutex
 	templates        map[string]*fakeTemplate
 	workspaces       map[string]*fakeWorkspace
+	secrets          map[string]*fakeSecret
+	secretOptions    fakeSecretOptions
 	workspaceOptions fakeWorkspaceOptions
 	requests         []fakeRecordedRequest
 	nextID           int
 	nextWorkspaceID  int
+	nextSecretID     int
 	mode             emptyMode
 	orgs             []kimchiapi.Organization
 	apiKey           string
@@ -116,6 +119,7 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 		t:          t,
 		templates:  map[string]*fakeTemplate{},
 		workspaces: map[string]*fakeWorkspace{},
+		secrets:    map[string]*fakeSecret{},
 		workspaceOptions: fakeWorkspaceOptions{
 			readErrors:           map[string][]int{},
 			statusScripts:        map[string][]string{},
@@ -175,6 +179,10 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	parts := strings.SplitN(rest, "/", 3)
 	if len(parts) >= 2 && parts[1] == "workspaces" {
 		f.serveWorkspaces(w, r, parts)
+		return
+	}
+	if len(parts) >= 2 && parts[1] == "secrets" {
+		f.serveSecrets(w, r, parts)
 		return
 	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {

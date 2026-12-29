@@ -283,7 +283,7 @@ resource "kimchi_workspace_template" "test" {
   name = "forbidden-create"
 }
 `,
-				ExpectError: regexp.MustCompile(`(?s)Not allowed to create a workspace template.*role of the API key.*create workspace templates.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Owner[[:space:]]+is[[:space:]]+enough`),
+				ExpectError: regexp.MustCompile(`(?s)Not allowed to create a workspace template.*role of the API key.*create workspace templates.*Access[[:space:]]+control[[:space:]]+>.*a[[:space:]]+new[[:space:]]+one[[:space:]]+is[[:space:]]+a[[:space:]]+Viewer.*Member[[:space:]]+is[[:space:]]+enough[.]`),
 			},
 		},
 	})

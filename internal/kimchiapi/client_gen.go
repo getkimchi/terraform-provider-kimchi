@@ -22,6 +22,13 @@ const (
 	BearerAuthScopes = "BearerAuth.Scopes"
 )
 
+// Defines values for ScopeMappingScopeType.
+const (
+	SCOPETYPEORGANIZATION ScopeMappingScopeType = "SCOPE_TYPE_ORGANIZATION"
+	SCOPETYPEUNSPECIFIED  ScopeMappingScopeType = "SCOPE_TYPE_UNSPECIFIED"
+	SCOPETYPEUSER         ScopeMappingScopeType = "SCOPE_TYPE_USER"
+)
+
 // Defines values for WorkspaceStatus.
 const (
 	ACTIVE            WorkspaceStatus = "ACTIVE"
@@ -58,6 +65,11 @@ type ArrayValue struct {
 	Values *[]AnyValue `json:"values,omitempty"`
 }
 
+// BasicAuthInjection defines model for BasicAuthInjection.
+type BasicAuthInjection struct {
+	Username *string `json:"username,omitempty"`
+}
+
 // EgressPolicy defines model for EgressPolicy.
 type EgressPolicy struct {
 	Allowed       *[]string `json:"allowed,omitempty"`
@@ -65,10 +77,32 @@ type EgressPolicy struct {
 	DenyByDefault *bool     `json:"denyByDefault,omitempty"`
 }
 
+// EnvVarInjection defines model for EnvVarInjection.
+type EnvVarInjection struct {
+	EnvVar *string `json:"envVar,omitempty"`
+}
+
 // GoogleProtobufAny defines model for GoogleProtobufAny.
 type GoogleProtobufAny struct {
 	Type                 *string                `json:"@type,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// HeaderInjection defines model for HeaderInjection.
+type HeaderInjection struct {
+	HeaderName *string `json:"headerName,omitempty"`
+	Pattern    *string `json:"pattern,omitempty"`
+}
+
+// InjectionConfig defines model for InjectionConfig.
+type InjectionConfig struct {
+	BasicAuth              *BasicAuthInjection              `json:"basicAuth,omitempty"`
+	EnvVar                 *EnvVarInjection                 `json:"envVar,omitempty"`
+	Header                 *HeaderInjection                 `json:"header,omitempty"`
+	OauthClientCredentials *OAuthClientCredentialsInjection `json:"oauthClientCredentials,omitempty"`
+	OauthUserToken         *OAuthUserTokenInjection         `json:"oauthUserToken,omitempty"`
+	QueryParam             *QueryParamInjection             `json:"queryParam,omitempty"`
+	SpiffeToken            *SPIFFETokenInjection            `json:"spiffeToken,omitempty"`
 }
 
 // KeyValue defines model for KeyValue.
@@ -80,6 +114,52 @@ type KeyValue struct {
 // KeyValueList defines model for KeyValueList.
 type KeyValueList struct {
 	Values *[]KeyValue `json:"values,omitempty"`
+}
+
+// OAuthClientCredentialsInjection defines model for OAuthClientCredentialsInjection.
+type OAuthClientCredentialsInjection struct {
+	ClientId      *string `json:"clientId,omitempty"`
+	HeaderPattern *string `json:"headerPattern,omitempty"`
+}
+
+// OAuthUserTokenInjection defines model for OAuthUserTokenInjection.
+type OAuthUserTokenInjection struct {
+	ExpiryTime    *time.Time `json:"expiryTime,omitempty"`
+	HeaderPattern *string    `json:"headerPattern,omitempty"`
+	TokenId       *string    `json:"tokenId,omitempty"`
+}
+
+// QueryParamInjection defines model for QueryParamInjection.
+type QueryParamInjection struct {
+	QueryParam *string `json:"queryParam,omitempty"`
+}
+
+// SPIFFETokenInjection defines model for SPIFFETokenInjection.
+type SPIFFETokenInjection struct {
+	HeaderPattern *string `json:"headerPattern,omitempty"`
+}
+
+// ScopeMapping defines model for ScopeMapping.
+type ScopeMapping struct {
+	ScopeId   string                `json:"scopeId"`
+	ScopeType ScopeMappingScopeType `json:"scopeType"`
+}
+
+// ScopeMappingScopeType defines model for ScopeMapping.ScopeType.
+type ScopeMappingScopeType string
+
+// Secret defines model for Secret.
+type Secret struct {
+	CreateTime     *time.Time      `json:"createTime,omitempty"`
+	CreatorId      *string         `json:"creatorId,omitempty"`
+	HostPattern    *string         `json:"hostPattern,omitempty"`
+	Id             *string         `json:"id,omitempty"`
+	Injection      InjectionConfig `json:"injection"`
+	Mappings       *[]ScopeMapping `json:"mappings,omitempty"`
+	Name           *string         `json:"name,omitempty"`
+	OrganizationId *string         `json:"organizationId,omitempty"`
+	UpdateTime     *time.Time      `json:"updateTime,omitempty"`
+	Value          *string         `json:"value,omitempty"`
 }
 
 // SecretReferences defines model for SecretReferences.
@@ -94,6 +174,13 @@ type SecretReferencesNoSecrets = map[string]interface{}
 // SecretReferencesSecrets defines model for SecretReferences_Secrets.
 type SecretReferencesSecrets struct {
 	Mappings *map[string]string `json:"mappings,omitempty"`
+}
+
+// SetSecretMappingsRequest defines model for SetSecretMappingsRequest.
+type SetSecretMappingsRequest struct {
+	Id             string          `json:"id"`
+	Mappings       *[]ScopeMapping `json:"mappings,omitempty"`
+	OrganizationId string          `json:"organizationId"`
 }
 
 // Status defines model for Status.
@@ -195,6 +282,15 @@ type WorkspacesAPIDeleteWorkspaceParams struct {
 
 // WorkspacesAPIDeleteWorkspaceParamsDeleteOption defines parameters for WorkspacesAPIDeleteWorkspace.
 type WorkspacesAPIDeleteWorkspaceParamsDeleteOption string
+
+// SecretsAPICreateSecretJSONRequestBody defines body for SecretsAPICreateSecret for application/json ContentType.
+type SecretsAPICreateSecretJSONRequestBody = Secret
+
+// SecretsAPIUpdateSecretJSONRequestBody defines body for SecretsAPIUpdateSecret for application/json ContentType.
+type SecretsAPIUpdateSecretJSONRequestBody = Secret
+
+// SecretsAPISetSecretMappingsJSONRequestBody defines body for SecretsAPISetSecretMappings for application/json ContentType.
+type SecretsAPISetSecretMappingsJSONRequestBody = SetSecretMappingsRequest
 
 // WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody defines body for WorkspaceTemplatesAPICreateWorkspaceTemplate for application/json ContentType.
 type WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody = WorkspaceTemplate
@@ -352,6 +448,27 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// SecretsAPICreateSecretWithBody request with any body
+	SecretsAPICreateSecretWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SecretsAPICreateSecret(ctx context.Context, organizationId string, body SecretsAPICreateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SecretsAPIDeleteSecret request
+	SecretsAPIDeleteSecret(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SecretsAPIGetSecret request
+	SecretsAPIGetSecret(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SecretsAPIUpdateSecretWithBody request with any body
+	SecretsAPIUpdateSecretWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SecretsAPIUpdateSecret(ctx context.Context, organizationId string, id string, body SecretsAPIUpdateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SecretsAPISetSecretMappingsWithBody request with any body
+	SecretsAPISetSecretMappingsWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody request with any body
 	WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -388,6 +505,102 @@ type ClientInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	WorkspacesAPIUpsertWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *APIClient) SecretsAPICreateSecretWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPICreateSecretRequestWithBody(c.Server, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPICreateSecret(ctx context.Context, organizationId string, body SecretsAPICreateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPICreateSecretRequest(c.Server, organizationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPIDeleteSecret(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPIDeleteSecretRequest(c.Server, organizationId, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPIGetSecret(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPIGetSecretRequest(c.Server, organizationId, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPIUpdateSecretWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPIUpdateSecretRequestWithBody(c.Server, organizationId, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPIUpdateSecret(ctx context.Context, organizationId string, id string, body SecretsAPIUpdateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPIUpdateSecretRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPISetSecretMappingsWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPISetSecretMappingsRequestWithBody(c.Server, organizationId, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSecretsAPISetSecretMappingsRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *APIClient) WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -556,6 +769,243 @@ func (c *APIClient) WorkspacesAPIUpsertWorkspace(ctx context.Context, organizati
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewSecretsAPICreateSecretRequest calls the generic SecretsAPICreateSecret builder with application/json body
+func NewSecretsAPICreateSecretRequest(server string, organizationId string, body SecretsAPICreateSecretJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSecretsAPICreateSecretRequestWithBody(server, organizationId, "application/json", bodyReader)
+}
+
+// NewSecretsAPICreateSecretRequestWithBody generates requests for SecretsAPICreateSecret with any type of body
+func NewSecretsAPICreateSecretRequestWithBody(server string, organizationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/secrets", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSecretsAPIDeleteSecretRequest generates requests for SecretsAPIDeleteSecret
+func NewSecretsAPIDeleteSecretRequest(server string, organizationId string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/secrets/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSecretsAPIGetSecretRequest generates requests for SecretsAPIGetSecret
+func NewSecretsAPIGetSecretRequest(server string, organizationId string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/secrets/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSecretsAPIUpdateSecretRequest calls the generic SecretsAPIUpdateSecret builder with application/json body
+func NewSecretsAPIUpdateSecretRequest(server string, organizationId string, id string, body SecretsAPIUpdateSecretJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSecretsAPIUpdateSecretRequestWithBody(server, organizationId, id, "application/json", bodyReader)
+}
+
+// NewSecretsAPIUpdateSecretRequestWithBody generates requests for SecretsAPIUpdateSecret with any type of body
+func NewSecretsAPIUpdateSecretRequestWithBody(server string, organizationId string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/secrets/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSecretsAPISetSecretMappingsRequest calls the generic SecretsAPISetSecretMappings builder with application/json body
+func NewSecretsAPISetSecretMappingsRequest(server string, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSecretsAPISetSecretMappingsRequestWithBody(server, organizationId, id, "application/json", bodyReader)
+}
+
+// NewSecretsAPISetSecretMappingsRequestWithBody generates requests for SecretsAPISetSecretMappings with any type of body
+func NewSecretsAPISetSecretMappingsRequestWithBody(server string, organizationId string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/secrets/%s/mappings", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewWorkspaceTemplatesAPICreateWorkspaceTemplateRequest calls the generic WorkspaceTemplatesAPICreateWorkspaceTemplate builder with application/json body
@@ -1043,6 +1493,27 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// SecretsAPICreateSecretWithBodyWithResponse request with any body
+	SecretsAPICreateSecretWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error)
+
+	SecretsAPICreateSecretWithResponse(ctx context.Context, organizationId string, body SecretsAPICreateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error)
+
+	// SecretsAPIDeleteSecretWithResponse request
+	SecretsAPIDeleteSecretWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*SecretsAPIDeleteSecretResponse, error)
+
+	// SecretsAPIGetSecretWithResponse request
+	SecretsAPIGetSecretWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*SecretsAPIGetSecretResponse, error)
+
+	// SecretsAPIUpdateSecretWithBodyWithResponse request with any body
+	SecretsAPIUpdateSecretWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPIUpdateSecretResponse, error)
+
+	SecretsAPIUpdateSecretWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPIUpdateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPIUpdateSecretResponse, error)
+
+	// SecretsAPISetSecretMappingsWithBodyWithResponse request with any body
+	SecretsAPISetSecretMappingsWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error)
+
+	SecretsAPISetSecretMappingsWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error)
+
 	// WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse request with any body
 	WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPICreateWorkspaceTemplateResponse, error)
 
@@ -1079,6 +1550,120 @@ type ClientWithResponsesInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
 
 	WorkspacesAPIUpsertWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
+}
+
+type SecretsAPICreateSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Secret
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r SecretsAPICreateSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SecretsAPICreateSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SecretsAPIDeleteSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r SecretsAPIDeleteSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SecretsAPIDeleteSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SecretsAPIGetSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Secret
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r SecretsAPIGetSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SecretsAPIGetSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SecretsAPIUpdateSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Secret
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r SecretsAPIUpdateSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SecretsAPIUpdateSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SecretsAPISetSecretMappingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Secret
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r SecretsAPISetSecretMappingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SecretsAPISetSecretMappingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type WorkspaceTemplatesAPICreateWorkspaceTemplateResponse struct {
@@ -1286,6 +1871,75 @@ func (r WorkspacesAPIUpsertWorkspaceResponse) StatusCode() int {
 	return 0
 }
 
+// SecretsAPICreateSecretWithBodyWithResponse request with arbitrary body returning *SecretsAPICreateSecretResponse
+func (c *ClientWithResponses) SecretsAPICreateSecretWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error) {
+	rsp, err := c.SecretsAPICreateSecretWithBody(ctx, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPICreateSecretResponse(rsp)
+}
+
+func (c *ClientWithResponses) SecretsAPICreateSecretWithResponse(ctx context.Context, organizationId string, body SecretsAPICreateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error) {
+	rsp, err := c.SecretsAPICreateSecret(ctx, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPICreateSecretResponse(rsp)
+}
+
+// SecretsAPIDeleteSecretWithResponse request returning *SecretsAPIDeleteSecretResponse
+func (c *ClientWithResponses) SecretsAPIDeleteSecretWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*SecretsAPIDeleteSecretResponse, error) {
+	rsp, err := c.SecretsAPIDeleteSecret(ctx, organizationId, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPIDeleteSecretResponse(rsp)
+}
+
+// SecretsAPIGetSecretWithResponse request returning *SecretsAPIGetSecretResponse
+func (c *ClientWithResponses) SecretsAPIGetSecretWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*SecretsAPIGetSecretResponse, error) {
+	rsp, err := c.SecretsAPIGetSecret(ctx, organizationId, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPIGetSecretResponse(rsp)
+}
+
+// SecretsAPIUpdateSecretWithBodyWithResponse request with arbitrary body returning *SecretsAPIUpdateSecretResponse
+func (c *ClientWithResponses) SecretsAPIUpdateSecretWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPIUpdateSecretResponse, error) {
+	rsp, err := c.SecretsAPIUpdateSecretWithBody(ctx, organizationId, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPIUpdateSecretResponse(rsp)
+}
+
+func (c *ClientWithResponses) SecretsAPIUpdateSecretWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPIUpdateSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPIUpdateSecretResponse, error) {
+	rsp, err := c.SecretsAPIUpdateSecret(ctx, organizationId, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPIUpdateSecretResponse(rsp)
+}
+
+// SecretsAPISetSecretMappingsWithBodyWithResponse request with arbitrary body returning *SecretsAPISetSecretMappingsResponse
+func (c *ClientWithResponses) SecretsAPISetSecretMappingsWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error) {
+	rsp, err := c.SecretsAPISetSecretMappingsWithBody(ctx, organizationId, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPISetSecretMappingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) SecretsAPISetSecretMappingsWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error) {
+	rsp, err := c.SecretsAPISetSecretMappings(ctx, organizationId, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSecretsAPISetSecretMappingsResponse(rsp)
+}
+
 // WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse request with arbitrary body returning *WorkspaceTemplatesAPICreateWorkspaceTemplateResponse
 func (c *ClientWithResponses) WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPICreateWorkspaceTemplateResponse, error) {
 	rsp, err := c.WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx, organizationId, contentType, body, reqEditors...)
@@ -1405,6 +2059,164 @@ func (c *ClientWithResponses) WorkspacesAPIUpsertWorkspaceWithResponse(ctx conte
 		return nil, err
 	}
 	return ParseWorkspacesAPIUpsertWorkspaceResponse(rsp)
+}
+
+// ParseSecretsAPICreateSecretResponse parses an HTTP response from a SecretsAPICreateSecretWithResponse call
+func ParseSecretsAPICreateSecretResponse(rsp *http.Response) (*SecretsAPICreateSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SecretsAPICreateSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSecretsAPIDeleteSecretResponse parses an HTTP response from a SecretsAPIDeleteSecretWithResponse call
+func ParseSecretsAPIDeleteSecretResponse(rsp *http.Response) (*SecretsAPIDeleteSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SecretsAPIDeleteSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSecretsAPIGetSecretResponse parses an HTTP response from a SecretsAPIGetSecretWithResponse call
+func ParseSecretsAPIGetSecretResponse(rsp *http.Response) (*SecretsAPIGetSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SecretsAPIGetSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSecretsAPIUpdateSecretResponse parses an HTTP response from a SecretsAPIUpdateSecretWithResponse call
+func ParseSecretsAPIUpdateSecretResponse(rsp *http.Response) (*SecretsAPIUpdateSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SecretsAPIUpdateSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSecretsAPISetSecretMappingsResponse parses an HTTP response from a SecretsAPISetSecretMappingsWithResponse call
+func ParseSecretsAPISetSecretMappingsResponse(rsp *http.Response) (*SecretsAPISetSecretMappingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SecretsAPISetSecretMappingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseWorkspaceTemplatesAPICreateWorkspaceTemplateResponse parses an HTTP response from a WorkspaceTemplatesAPICreateWorkspaceTemplateWithResponse call

@@ -46,6 +46,9 @@ func TestAccExamples(t *testing.T) {
 				"KIMCHI_ORGANIZATION_ID=org1",
 				"KIMCHI_API_URL="+fake.server.URL,
 			)
+			if name == "secret" {
+				requireTerraformAtLeast(t, cli.terraform, 1, 11)
+			}
 			cli.mustRun("fmt", "-check", "-recursive")
 			cli.mustRun("validate", "-no-color")
 			output := cli.mustRun("test", "-no-color")
@@ -61,8 +64,12 @@ func TestAccExamples(t *testing.T) {
 	}
 	fake.mu.Lock()
 	workspaceCount := len(fake.workspaces)
+	secretCount := len(fake.secrets)
 	fake.mu.Unlock()
 	if workspaceCount != 0 {
 		t.Errorf("fake API still holds %d workspaces after the example tests", workspaceCount)
+	}
+	if secretCount != 0 {
+		t.Errorf("fake API still holds %d secrets after the example tests", secretCount)
 	}
 }

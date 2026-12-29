@@ -300,7 +300,7 @@ func (r *workspaceResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 	workspace, err := r.client.GetWorkspace(ctx, r.organizationID, state.ID.ValueString())
 	if err != nil {
-		if workspaceErrorStatus(err) == http.StatusNotFound {
+		if apiErrorStatus(err) == http.StatusNotFound {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -337,7 +337,7 @@ func (r *workspaceResource) Update(ctx context.Context, req resource.UpdateReque
 
 	current, err := r.client.GetWorkspace(ctx, r.organizationID, state.ID.ValueString())
 	if err != nil {
-		if workspaceErrorStatus(err) == http.StatusNotFound {
+		if apiErrorStatus(err) == http.StatusNotFound {
 			addWorkspaceDeletedOutsideTerraform(&resp.Diagnostics)
 		} else {
 			addWorkspaceAPIError(&resp.Diagnostics, "read", state.Name.ValueString(), err)
@@ -362,7 +362,7 @@ func (r *workspaceResource) Update(ctx context.Context, req resource.UpdateReque
 		template, _ := workspaceTemplateFromObject(plan.Template)
 		currentTemplate, readErr := r.client.GetWorkspaceTemplate(ctx, r.organizationID, template.ID.ValueString())
 		if readErr != nil {
-			if workspaceErrorStatus(readErr) == http.StatusNotFound {
+			if apiErrorStatus(readErr) == http.StatusNotFound {
 				resp.Diagnostics.AddAttributeError(path.Root("template").AtName("network"), "Cannot update the network rules", "The template no longer exists, so Terraform cannot read its network rules. Terraform changed nothing on this workspace. Set `template.network` explicitly on this workspace.")
 			} else {
 				addWorkspaceTemplateReadError(&resp.Diagnostics, readErr)
@@ -468,7 +468,7 @@ func (r *workspaceResource) patchWorkspace(ctx context.Context, diags *diag.Diag
 			return false, false
 		}
 		if current, err = r.nextWorkspaceAnswer(ctx, id); err != nil {
-			if workspaceErrorStatus(err) == http.StatusNotFound {
+			if apiErrorStatus(err) == http.StatusNotFound {
 				addWorkspaceDeletedOutsideTerraform(diags)
 			} else {
 				addWorkspaceAPIError(diags, "read", plan.Name.ValueString(), err)
@@ -611,14 +611,14 @@ func (r *workspaceResource) Delete(ctx context.Context, req resource.DeleteReque
 
 	permanent := state.DeletePermanently.ValueBool()
 	err := r.client.DeleteWorkspace(ctx, r.organizationID, state.ID.ValueString(), permanent)
-	if err == nil || workspaceErrorStatus(err) == http.StatusNotFound {
+	if err == nil || apiErrorStatus(err) == http.StatusNotFound {
 		return
 	}
-	if workspaceErrorStatus(err) == http.StatusForbidden {
+	if apiErrorStatus(err) == http.StatusForbidden {
 		resp.Diagnostics.AddError("Not allowed to delete this workspace", forbiddenExistingResourceDetail("workspace", "delete"))
 		return
 	}
-	if !unclearWorkspaceWrite(err) || ctx.Err() != nil {
+	if !unclearAPIWrite(err) || ctx.Err() != nil {
 		addWorkspaceAPIError(&resp.Diagnostics, "delete", state.Name.ValueString(), err)
 		return
 	}
@@ -631,7 +631,7 @@ func (r *workspaceResource) Delete(ctx context.Context, req resource.DeleteReque
 		if !permanent && workspace.Status != nil && *workspace.Status == kimchiapi.ARCHIVED {
 			return
 		}
-	} else if workspaceErrorStatus(readErr) == http.StatusNotFound {
+	} else if apiErrorStatus(readErr) == http.StatusNotFound {
 		return
 	}
 	resp.Diagnostics.AddError("Workspace deletion was not confirmed", fmt.Sprintf("%v\n\nThe delete request may or may not have been made. Running Terraform again checks the workspace before trying anything else. Only one delete request was sent.", err))

@@ -17,3 +17,8 @@ output-options:
     - WorkspacesAPI_UpdateWorkspace
     - WorkspacesAPI_UpsertWorkspace
     - WorkspacesAPI_DeleteWorkspace
+    - SecretsAPI_CreateSecret
+    - SecretsAPI_GetSecret
+    - SecretsAPI_UpdateSecret
+    - SecretsAPI_DeleteSecret
+    - SecretsAPI_SetSecretMappings
