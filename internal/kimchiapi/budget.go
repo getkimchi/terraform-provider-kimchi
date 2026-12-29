@@ -264,14 +264,16 @@ func fromWireProviderBudgets(entries []wireProviderBudget) []ProviderBudgetEntry
 }
 
 func fromWireBudgetFields(w wireBudgetFields) (BudgetConfig, BudgetStatus) {
-	return BudgetConfig{
+	cfg := BudgetConfig{
 		BudgetLimitUSD:  w.BudgetLimitUSD,
 		ProviderBudgets: fromWireProviderBudgets(w.ProviderBudgets),
-	}, BudgetStatus{
+	}
+	status := BudgetStatus{
 		TotalSpendUSD: w.TotalSpendUSD,
 		UsagePct:      w.UsagePct,
 		Exhausted:     w.Exhausted,
 	}
+	return cfg, status
 }
 
 func (c *Client) budgetPath(organizationID, suffix string) string {

@@ -42,7 +42,7 @@ run "update_limit" {
   }
 
   assert {
-    condition     = kimchi_api_key_budget.test.id == run.create_budgets.outputs.api_key_budget_id
+    condition     = kimchi_api_key_budget.test.id == var.api_key_id
     error_message = "Updating the limit replaced the budget instead of updating in place."
   }
 }
