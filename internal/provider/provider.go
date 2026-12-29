@@ -136,6 +136,10 @@ func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 		func() resource.Resource { return newWorkspaceResource(p.workspacePollInterval) },
 		NewSecretResource,
 		NewImageRegistryResource,
+		NewAPIKeyBudgetResource,
+		NewUserBudgetResource,
+		NewTeamBudgetResource,
+		NewOrganizationBudgetResource,
 	}
 }
 
