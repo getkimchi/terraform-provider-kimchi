@@ -22,11 +22,74 @@ const (
 	BearerAuthScopes = "BearerAuth.Scopes"
 )
 
+// Defines values for ImageRegistryErrorCode.
+const (
+	ImageRegistryErrorCodeIMAGEERRORCODEACCESSDENIED         ImageRegistryErrorCode = "IMAGE_ERROR_CODE_ACCESS_DENIED"
+	ImageRegistryErrorCodeIMAGEERRORCODEADDRESSNOTALLOWED    ImageRegistryErrorCode = "IMAGE_ERROR_CODE_ADDRESS_NOT_ALLOWED"
+	ImageRegistryErrorCodeIMAGEERRORCODEADDRESSNOTFOUND      ImageRegistryErrorCode = "IMAGE_ERROR_CODE_ADDRESS_NOT_FOUND"
+	ImageRegistryErrorCodeIMAGEERRORCODECONNECTIONREMOVED    ImageRegistryErrorCode = "IMAGE_ERROR_CODE_CONNECTION_REMOVED"
+	ImageRegistryErrorCodeIMAGEERRORCODECONTENTMISMATCH      ImageRegistryErrorCode = "IMAGE_ERROR_CODE_CONTENT_MISMATCH"
+	ImageRegistryErrorCodeIMAGEERRORCODECREDENTIALSREJECTED  ImageRegistryErrorCode = "IMAGE_ERROR_CODE_CREDENTIALS_REJECTED"
+	ImageRegistryErrorCodeIMAGEERRORCODEIMAGENOTFOUND        ImageRegistryErrorCode = "IMAGE_ERROR_CODE_IMAGE_NOT_FOUND"
+	ImageRegistryErrorCodeIMAGEERRORCODEIMAGETOOLARGE        ImageRegistryErrorCode = "IMAGE_ERROR_CODE_IMAGE_TOO_LARGE"
+	ImageRegistryErrorCodeIMAGEERRORCODEINTERNAL             ImageRegistryErrorCode = "IMAGE_ERROR_CODE_INTERNAL"
+	ImageRegistryErrorCodeIMAGEERRORCODELISTINGNOTSUPPORTED  ImageRegistryErrorCode = "IMAGE_ERROR_CODE_LISTING_NOT_SUPPORTED"
+	ImageRegistryErrorCodeIMAGEERRORCODENOTANIMAGE           ImageRegistryErrorCode = "IMAGE_ERROR_CODE_NOT_AN_IMAGE"
+	ImageRegistryErrorCodeIMAGEERRORCODEPLATFORMNOTSUPPORTED ImageRegistryErrorCode = "IMAGE_ERROR_CODE_PLATFORM_NOT_SUPPORTED"
+	ImageRegistryErrorCodeIMAGEERRORCODEPREPARETIMEDOUT      ImageRegistryErrorCode = "IMAGE_ERROR_CODE_PREPARE_TIMED_OUT"
+	ImageRegistryErrorCodeIMAGEERRORCODEREGISTRYERROR        ImageRegistryErrorCode = "IMAGE_ERROR_CODE_REGISTRY_ERROR"
+	ImageRegistryErrorCodeIMAGEERRORCODETLSFAILED            ImageRegistryErrorCode = "IMAGE_ERROR_CODE_TLS_FAILED"
+	ImageRegistryErrorCodeIMAGEERRORCODEUNREACHABLE          ImageRegistryErrorCode = "IMAGE_ERROR_CODE_UNREACHABLE"
+	ImageRegistryErrorCodeIMAGEERRORCODEUNSPECIFIED          ImageRegistryErrorCode = "IMAGE_ERROR_CODE_UNSPECIFIED"
+)
+
+// Defines values for ImageRegistryStatus.
+const (
+	ImageRegistryStatusSTATUSFAILED      ImageRegistryStatus = "STATUS_FAILED"
+	ImageRegistryStatusSTATUSOK          ImageRegistryStatus = "STATUS_OK"
+	ImageRegistryStatusSTATUSUNSPECIFIED ImageRegistryStatus = "STATUS_UNSPECIFIED"
+)
+
+// Defines values for ImageRegistryType.
+const (
+	TYPEGENERICOCI  ImageRegistryType = "TYPE_GENERIC_OCI"
+	TYPEUNSPECIFIED ImageRegistryType = "TYPE_UNSPECIFIED"
+)
+
 // Defines values for ScopeMappingScopeType.
 const (
 	SCOPETYPEORGANIZATION ScopeMappingScopeType = "SCOPE_TYPE_ORGANIZATION"
 	SCOPETYPEUNSPECIFIED  ScopeMappingScopeType = "SCOPE_TYPE_UNSPECIFIED"
 	SCOPETYPEUSER         ScopeMappingScopeType = "SCOPE_TYPE_USER"
+)
+
+// Defines values for TemplateImageErrorCode.
+const (
+	TemplateImageErrorCodeIMAGEERRORCODEACCESSDENIED         TemplateImageErrorCode = "IMAGE_ERROR_CODE_ACCESS_DENIED"
+	TemplateImageErrorCodeIMAGEERRORCODEADDRESSNOTALLOWED    TemplateImageErrorCode = "IMAGE_ERROR_CODE_ADDRESS_NOT_ALLOWED"
+	TemplateImageErrorCodeIMAGEERRORCODEADDRESSNOTFOUND      TemplateImageErrorCode = "IMAGE_ERROR_CODE_ADDRESS_NOT_FOUND"
+	TemplateImageErrorCodeIMAGEERRORCODECONNECTIONREMOVED    TemplateImageErrorCode = "IMAGE_ERROR_CODE_CONNECTION_REMOVED"
+	TemplateImageErrorCodeIMAGEERRORCODECONTENTMISMATCH      TemplateImageErrorCode = "IMAGE_ERROR_CODE_CONTENT_MISMATCH"
+	TemplateImageErrorCodeIMAGEERRORCODECREDENTIALSREJECTED  TemplateImageErrorCode = "IMAGE_ERROR_CODE_CREDENTIALS_REJECTED"
+	TemplateImageErrorCodeIMAGEERRORCODEIMAGENOTFOUND        TemplateImageErrorCode = "IMAGE_ERROR_CODE_IMAGE_NOT_FOUND"
+	TemplateImageErrorCodeIMAGEERRORCODEIMAGETOOLARGE        TemplateImageErrorCode = "IMAGE_ERROR_CODE_IMAGE_TOO_LARGE"
+	TemplateImageErrorCodeIMAGEERRORCODEINTERNAL             TemplateImageErrorCode = "IMAGE_ERROR_CODE_INTERNAL"
+	TemplateImageErrorCodeIMAGEERRORCODELISTINGNOTSUPPORTED  TemplateImageErrorCode = "IMAGE_ERROR_CODE_LISTING_NOT_SUPPORTED"
+	TemplateImageErrorCodeIMAGEERRORCODENOTANIMAGE           TemplateImageErrorCode = "IMAGE_ERROR_CODE_NOT_AN_IMAGE"
+	TemplateImageErrorCodeIMAGEERRORCODEPLATFORMNOTSUPPORTED TemplateImageErrorCode = "IMAGE_ERROR_CODE_PLATFORM_NOT_SUPPORTED"
+	TemplateImageErrorCodeIMAGEERRORCODEPREPARETIMEDOUT      TemplateImageErrorCode = "IMAGE_ERROR_CODE_PREPARE_TIMED_OUT"
+	TemplateImageErrorCodeIMAGEERRORCODEREGISTRYERROR        TemplateImageErrorCode = "IMAGE_ERROR_CODE_REGISTRY_ERROR"
+	TemplateImageErrorCodeIMAGEERRORCODETLSFAILED            TemplateImageErrorCode = "IMAGE_ERROR_CODE_TLS_FAILED"
+	TemplateImageErrorCodeIMAGEERRORCODEUNREACHABLE          TemplateImageErrorCode = "IMAGE_ERROR_CODE_UNREACHABLE"
+	TemplateImageErrorCodeIMAGEERRORCODEUNSPECIFIED          TemplateImageErrorCode = "IMAGE_ERROR_CODE_UNSPECIFIED"
+)
+
+// Defines values for TemplateImageStatus.
+const (
+	TemplateImageStatusSTATUSFAILED      TemplateImageStatus = "STATUS_FAILED"
+	TemplateImageStatusSTATUSIMPORTING   TemplateImageStatus = "STATUS_IMPORTING"
+	TemplateImageStatusSTATUSREADY       TemplateImageStatus = "STATUS_READY"
+	TemplateImageStatusSTATUSUNSPECIFIED TemplateImageStatus = "STATUS_UNSPECIFIED"
 )
 
 // Defines values for WorkspaceStatus.
@@ -92,6 +155,43 @@ type GoogleProtobufAny struct {
 type HeaderInjection struct {
 	HeaderName *string `json:"headerName,omitempty"`
 	Pattern    *string `json:"pattern,omitempty"`
+}
+
+// ImageRegistry defines model for ImageRegistry.
+type ImageRegistry struct {
+	CreateTime     *time.Time              `json:"createTime,omitempty"`
+	CreatedBy      *string                 `json:"createdBy,omitempty"`
+	ErrorCode      *ImageRegistryErrorCode `json:"errorCode,omitempty"`
+	ErrorMessage   *string                 `json:"errorMessage,omitempty"`
+	Host           *string                 `json:"host,omitempty"`
+	Id             *string                 `json:"id,omitempty"`
+	LastCheckTime  *time.Time              `json:"lastCheckTime,omitempty"`
+	Name           *string                 `json:"name,omitempty"`
+	OrganizationId *string                 `json:"organizationId,omitempty"`
+	Status         *ImageRegistryStatus    `json:"status,omitempty"`
+	Token          *string                 `json:"token,omitempty"`
+	Type           *ImageRegistryType      `json:"type,omitempty"`
+	UpdateTime     *time.Time              `json:"updateTime,omitempty"`
+	Username       *string                 `json:"username,omitempty"`
+}
+
+// ImageRegistryErrorCode defines model for ImageRegistry.ErrorCode.
+type ImageRegistryErrorCode string
+
+// ImageRegistryStatus defines model for ImageRegistry.Status.
+type ImageRegistryStatus string
+
+// ImageRegistryType defines model for ImageRegistry.Type.
+type ImageRegistryType string
+
+// ImageUser defines model for ImageUser.
+type ImageUser struct {
+	Gid        *int32  `json:"gid,omitempty"`
+	Home       *string `json:"home,omitempty"`
+	Shell      *string `json:"shell,omitempty"`
+	Uid        *int32  `json:"uid,omitempty"`
+	Username   *string `json:"username,omitempty"`
+	WorkingDir *string `json:"workingDir,omitempty"`
 }
 
 // InjectionConfig defines model for InjectionConfig.
@@ -190,12 +290,38 @@ type Status struct {
 	Message *string              `json:"message,omitempty"`
 }
 
+// TemplateImage defines model for TemplateImage.
+type TemplateImage struct {
+	AccountFound     *bool                   `json:"accountFound,omitempty"`
+	ErrorCode        *TemplateImageErrorCode `json:"errorCode,omitempty"`
+	ErrorMessage     *string                 `json:"errorMessage,omitempty"`
+	ImageDigest      *string                 `json:"imageDigest,omitempty"`
+	PrepareStartTime *time.Time              `json:"prepareStartTime,omitempty"`
+	ReadUser         *ImageUser              `json:"readUser,omitempty"`
+	ReadyTime        *time.Time              `json:"readyTime,omitempty"`
+	SizeBytes        *string                 `json:"sizeBytes,omitempty"`
+	SourceDigest     *string                 `json:"sourceDigest,omitempty"`
+	Status           *TemplateImageStatus    `json:"status,omitempty"`
+	UserAssumed      *bool                   `json:"userAssumed,omitempty"`
+	UserKnown        *bool                   `json:"userKnown,omitempty"`
+}
+
+// TemplateImageErrorCode defines model for TemplateImage.ErrorCode.
+type TemplateImageErrorCode string
+
+// TemplateImageStatus defines model for TemplateImage.Status.
+type TemplateImageStatus string
+
 // TemplateSpec defines model for TemplateSpec.
 type TemplateSpec struct {
+	ActiveImage      *WorkspaceImage     `json:"activeImage,omitempty"`
 	ArchiveRetention *string             `json:"archiveRetention,omitempty"`
 	Dependencies     *[]string           `json:"dependencies,omitempty"`
 	EgressPolicy     *EgressPolicy       `json:"egressPolicy,omitempty"`
 	Files            *map[string]string  `json:"files,omitempty"`
+	Image            *TemplateImage      `json:"image,omitempty"`
+	ImageReference   *string             `json:"imageReference,omitempty"`
+	ImageUser        *ImageUser          `json:"imageUser,omitempty"`
 	InitScript       *string             `json:"initScript,omitempty"`
 	Resources        *WorkspaceResources `json:"resources,omitempty"`
 }
@@ -224,6 +350,7 @@ type Workspace struct {
 	HostIdentityPublicKey *string           `json:"hostIdentityPublicKey,omitempty"`
 	Id                    *string           `json:"id,omitempty"`
 	IdleTimeout           *string           `json:"idleTimeout,omitempty"`
+	Image                 *WorkspaceImage   `json:"image,omitempty"`
 	Options               *WorkspaceOptions `json:"options,omitempty"`
 	OrganizationId        *string           `json:"organizationId,omitempty"`
 	PurgeTime             *time.Time        `json:"purgeTime,omitempty"`
@@ -237,6 +364,14 @@ type Workspace struct {
 
 // WorkspaceStatus defines model for Workspace.Status.
 type WorkspaceStatus string
+
+// WorkspaceImage defines model for WorkspaceImage.
+type WorkspaceImage struct {
+	ImageDigest    *string    `json:"imageDigest,omitempty"`
+	ImageReference *string    `json:"imageReference,omitempty"`
+	SourceDigest   *string    `json:"sourceDigest,omitempty"`
+	User           *ImageUser `json:"user,omitempty"`
+}
 
 // WorkspaceOptions defines model for WorkspaceOptions.
 type WorkspaceOptions struct {
@@ -282,6 +417,12 @@ type WorkspacesAPIDeleteWorkspaceParams struct {
 
 // WorkspacesAPIDeleteWorkspaceParamsDeleteOption defines parameters for WorkspacesAPIDeleteWorkspace.
 type WorkspacesAPIDeleteWorkspaceParamsDeleteOption string
+
+// ImageRegistriesAPICreateImageRegistryJSONRequestBody defines body for ImageRegistriesAPICreateImageRegistry for application/json ContentType.
+type ImageRegistriesAPICreateImageRegistryJSONRequestBody = ImageRegistry
+
+// ImageRegistriesAPIUpdateImageRegistryJSONRequestBody defines body for ImageRegistriesAPIUpdateImageRegistry for application/json ContentType.
+type ImageRegistriesAPIUpdateImageRegistryJSONRequestBody = ImageRegistry
 
 // SecretsAPICreateSecretJSONRequestBody defines body for SecretsAPICreateSecret for application/json ContentType.
 type SecretsAPICreateSecretJSONRequestBody = Secret
@@ -448,6 +589,22 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// ImageRegistriesAPICreateImageRegistryWithBody request with any body
+	ImageRegistriesAPICreateImageRegistryWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ImageRegistriesAPICreateImageRegistry(ctx context.Context, organizationId string, body ImageRegistriesAPICreateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImageRegistriesAPIDeleteImageRegistry request
+	ImageRegistriesAPIDeleteImageRegistry(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImageRegistriesAPIGetImageRegistry request
+	ImageRegistriesAPIGetImageRegistry(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImageRegistriesAPIUpdateImageRegistryWithBody request with any body
+	ImageRegistriesAPIUpdateImageRegistryWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ImageRegistriesAPIUpdateImageRegistry(ctx context.Context, organizationId string, id string, body ImageRegistriesAPIUpdateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SecretsAPICreateSecretWithBody request with any body
 	SecretsAPICreateSecretWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -505,6 +662,78 @@ type ClientInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	WorkspacesAPIUpsertWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *APIClient) ImageRegistriesAPICreateImageRegistryWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPICreateImageRegistryRequestWithBody(c.Server, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) ImageRegistriesAPICreateImageRegistry(ctx context.Context, organizationId string, body ImageRegistriesAPICreateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPICreateImageRegistryRequest(c.Server, organizationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) ImageRegistriesAPIDeleteImageRegistry(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPIDeleteImageRegistryRequest(c.Server, organizationId, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) ImageRegistriesAPIGetImageRegistry(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPIGetImageRegistryRequest(c.Server, organizationId, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) ImageRegistriesAPIUpdateImageRegistryWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPIUpdateImageRegistryRequestWithBody(c.Server, organizationId, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) ImageRegistriesAPIUpdateImageRegistry(ctx context.Context, organizationId string, id string, body ImageRegistriesAPIUpdateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImageRegistriesAPIUpdateImageRegistryRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *APIClient) SecretsAPICreateSecretWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -769,6 +998,189 @@ func (c *APIClient) WorkspacesAPIUpsertWorkspace(ctx context.Context, organizati
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewImageRegistriesAPICreateImageRegistryRequest calls the generic ImageRegistriesAPICreateImageRegistry builder with application/json body
+func NewImageRegistriesAPICreateImageRegistryRequest(server string, organizationId string, body ImageRegistriesAPICreateImageRegistryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImageRegistriesAPICreateImageRegistryRequestWithBody(server, organizationId, "application/json", bodyReader)
+}
+
+// NewImageRegistriesAPICreateImageRegistryRequestWithBody generates requests for ImageRegistriesAPICreateImageRegistry with any type of body
+func NewImageRegistriesAPICreateImageRegistryRequestWithBody(server string, organizationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/image-registries", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewImageRegistriesAPIDeleteImageRegistryRequest generates requests for ImageRegistriesAPIDeleteImageRegistry
+func NewImageRegistriesAPIDeleteImageRegistryRequest(server string, organizationId string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/image-registries/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewImageRegistriesAPIGetImageRegistryRequest generates requests for ImageRegistriesAPIGetImageRegistry
+func NewImageRegistriesAPIGetImageRegistryRequest(server string, organizationId string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/image-registries/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewImageRegistriesAPIUpdateImageRegistryRequest calls the generic ImageRegistriesAPIUpdateImageRegistry builder with application/json body
+func NewImageRegistriesAPIUpdateImageRegistryRequest(server string, organizationId string, id string, body ImageRegistriesAPIUpdateImageRegistryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImageRegistriesAPIUpdateImageRegistryRequestWithBody(server, organizationId, id, "application/json", bodyReader)
+}
+
+// NewImageRegistriesAPIUpdateImageRegistryRequestWithBody generates requests for ImageRegistriesAPIUpdateImageRegistry with any type of body
+func NewImageRegistriesAPIUpdateImageRegistryRequestWithBody(server string, organizationId string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/image-registries/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewSecretsAPICreateSecretRequest calls the generic SecretsAPICreateSecret builder with application/json body
@@ -1493,6 +1905,22 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// ImageRegistriesAPICreateImageRegistryWithBodyWithResponse request with any body
+	ImageRegistriesAPICreateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error)
+
+	ImageRegistriesAPICreateImageRegistryWithResponse(ctx context.Context, organizationId string, body ImageRegistriesAPICreateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error)
+
+	// ImageRegistriesAPIDeleteImageRegistryWithResponse request
+	ImageRegistriesAPIDeleteImageRegistryWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIDeleteImageRegistryResponse, error)
+
+	// ImageRegistriesAPIGetImageRegistryWithResponse request
+	ImageRegistriesAPIGetImageRegistryWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIGetImageRegistryResponse, error)
+
+	// ImageRegistriesAPIUpdateImageRegistryWithBodyWithResponse request with any body
+	ImageRegistriesAPIUpdateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIUpdateImageRegistryResponse, error)
+
+	ImageRegistriesAPIUpdateImageRegistryWithResponse(ctx context.Context, organizationId string, id string, body ImageRegistriesAPIUpdateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIUpdateImageRegistryResponse, error)
+
 	// SecretsAPICreateSecretWithBodyWithResponse request with any body
 	SecretsAPICreateSecretWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error)
 
@@ -1550,6 +1978,97 @@ type ClientWithResponsesInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
 
 	WorkspacesAPIUpsertWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
+}
+
+type ImageRegistriesAPICreateImageRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ImageRegistry
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r ImageRegistriesAPICreateImageRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImageRegistriesAPICreateImageRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ImageRegistriesAPIDeleteImageRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r ImageRegistriesAPIDeleteImageRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImageRegistriesAPIDeleteImageRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ImageRegistriesAPIGetImageRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ImageRegistry
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r ImageRegistriesAPIGetImageRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImageRegistriesAPIGetImageRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ImageRegistriesAPIUpdateImageRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ImageRegistry
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r ImageRegistriesAPIUpdateImageRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImageRegistriesAPIUpdateImageRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type SecretsAPICreateSecretResponse struct {
@@ -1871,6 +2390,58 @@ func (r WorkspacesAPIUpsertWorkspaceResponse) StatusCode() int {
 	return 0
 }
 
+// ImageRegistriesAPICreateImageRegistryWithBodyWithResponse request with arbitrary body returning *ImageRegistriesAPICreateImageRegistryResponse
+func (c *ClientWithResponses) ImageRegistriesAPICreateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPICreateImageRegistryWithBody(ctx, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPICreateImageRegistryResponse(rsp)
+}
+
+func (c *ClientWithResponses) ImageRegistriesAPICreateImageRegistryWithResponse(ctx context.Context, organizationId string, body ImageRegistriesAPICreateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPICreateImageRegistry(ctx, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPICreateImageRegistryResponse(rsp)
+}
+
+// ImageRegistriesAPIDeleteImageRegistryWithResponse request returning *ImageRegistriesAPIDeleteImageRegistryResponse
+func (c *ClientWithResponses) ImageRegistriesAPIDeleteImageRegistryWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIDeleteImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPIDeleteImageRegistry(ctx, organizationId, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPIDeleteImageRegistryResponse(rsp)
+}
+
+// ImageRegistriesAPIGetImageRegistryWithResponse request returning *ImageRegistriesAPIGetImageRegistryResponse
+func (c *ClientWithResponses) ImageRegistriesAPIGetImageRegistryWithResponse(ctx context.Context, organizationId string, id string, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIGetImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPIGetImageRegistry(ctx, organizationId, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPIGetImageRegistryResponse(rsp)
+}
+
+// ImageRegistriesAPIUpdateImageRegistryWithBodyWithResponse request with arbitrary body returning *ImageRegistriesAPIUpdateImageRegistryResponse
+func (c *ClientWithResponses) ImageRegistriesAPIUpdateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIUpdateImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPIUpdateImageRegistryWithBody(ctx, organizationId, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPIUpdateImageRegistryResponse(rsp)
+}
+
+func (c *ClientWithResponses) ImageRegistriesAPIUpdateImageRegistryWithResponse(ctx context.Context, organizationId string, id string, body ImageRegistriesAPIUpdateImageRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*ImageRegistriesAPIUpdateImageRegistryResponse, error) {
+	rsp, err := c.ImageRegistriesAPIUpdateImageRegistry(ctx, organizationId, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImageRegistriesAPIUpdateImageRegistryResponse(rsp)
+}
+
 // SecretsAPICreateSecretWithBodyWithResponse request with arbitrary body returning *SecretsAPICreateSecretResponse
 func (c *ClientWithResponses) SecretsAPICreateSecretWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPICreateSecretResponse, error) {
 	rsp, err := c.SecretsAPICreateSecretWithBody(ctx, organizationId, contentType, body, reqEditors...)
@@ -2059,6 +2630,131 @@ func (c *ClientWithResponses) WorkspacesAPIUpsertWorkspaceWithResponse(ctx conte
 		return nil, err
 	}
 	return ParseWorkspacesAPIUpsertWorkspaceResponse(rsp)
+}
+
+// ParseImageRegistriesAPICreateImageRegistryResponse parses an HTTP response from a ImageRegistriesAPICreateImageRegistryWithResponse call
+func ParseImageRegistriesAPICreateImageRegistryResponse(rsp *http.Response) (*ImageRegistriesAPICreateImageRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImageRegistriesAPICreateImageRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImageRegistry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImageRegistriesAPIDeleteImageRegistryResponse parses an HTTP response from a ImageRegistriesAPIDeleteImageRegistryWithResponse call
+func ParseImageRegistriesAPIDeleteImageRegistryResponse(rsp *http.Response) (*ImageRegistriesAPIDeleteImageRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImageRegistriesAPIDeleteImageRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImageRegistriesAPIGetImageRegistryResponse parses an HTTP response from a ImageRegistriesAPIGetImageRegistryWithResponse call
+func ParseImageRegistriesAPIGetImageRegistryResponse(rsp *http.Response) (*ImageRegistriesAPIGetImageRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImageRegistriesAPIGetImageRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImageRegistry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImageRegistriesAPIUpdateImageRegistryResponse parses an HTTP response from a ImageRegistriesAPIUpdateImageRegistryWithResponse call
+func ParseImageRegistriesAPIUpdateImageRegistryResponse(rsp *http.Response) (*ImageRegistriesAPIUpdateImageRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImageRegistriesAPIUpdateImageRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImageRegistry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseSecretsAPICreateSecretResponse parses an HTTP response from a SecretsAPICreateSecretWithResponse call

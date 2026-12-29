@@ -42,17 +42,24 @@ type fakeNetwork struct {
 }
 
 type fakeTemplate struct {
-	ID             string
-	Name           string
-	Description    string
-	CPU            string
-	Memory         string
-	Storage        string
-	Packages       []string
-	Network        *fakeNetwork
-	StartupScript  string
-	Files          map[string]string
-	KeepDeletedFor string
+	ID                      string
+	Name                    string
+	Description             string
+	CPU                     string
+	Memory                  string
+	Storage                 string
+	Packages                []string
+	Network                 *fakeNetwork
+	StartupScript           string
+	Files                   map[string]string
+	KeepDeletedFor          string
+	ImageReference          string
+	ImageStatus             string
+	ImageErrorMessage       string
+	LastReadyImageReference string
+	ImageStatusScript       []string
+	ImageUser               *kimchiapi.ImageUser
+	ImageUsersByReference   map[string]*kimchiapi.ImageUser
 }
 
 type fakeTemplateRequest struct {
@@ -68,6 +75,8 @@ type fakeSpecRequest struct {
 	Files            *map[string]string    `json:"files"`
 	InitScript       *string               `json:"initScript"`
 	Resources        *fakeResourcesRequest `json:"resources"`
+	ImageReference   *string               `json:"imageReference"`
+	ImageUser        *kimchiapi.ImageUser  `json:"imageUser"`
 }
 
 type fakeEgressRequest struct {
@@ -86,19 +95,22 @@ type fakeAPI struct {
 	t      *testing.T
 	server *httptest.Server
 
-	mu               sync.Mutex
-	templates        map[string]*fakeTemplate
-	workspaces       map[string]*fakeWorkspace
-	secrets          map[string]*fakeSecret
-	secretOptions    fakeSecretOptions
-	workspaceOptions fakeWorkspaceOptions
-	requests         []fakeRecordedRequest
-	nextID           int
-	nextWorkspaceID  int
-	nextSecretID     int
-	mode             emptyMode
-	orgs             []kimchiapi.Organization
-	apiKey           string
+	mu                   sync.Mutex
+	templates            map[string]*fakeTemplate
+	workspaces           map[string]*fakeWorkspace
+	secrets              map[string]*fakeSecret
+	imageRegistries      map[string]*fakeImageRegistry
+	secretOptions        fakeSecretOptions
+	imageRegistryOptions fakeImageRegistryOptions
+	workspaceOptions     fakeWorkspaceOptions
+	requests             []fakeRecordedRequest
+	nextID               int
+	nextWorkspaceID      int
+	nextSecretID         int
+	nextImageRegistryID  int
+	mode                 emptyMode
+	orgs                 []kimchiapi.Organization
+	apiKey               string
 
 	listCalled           bool
 	failGetCount         int
@@ -110,16 +122,19 @@ type fakeAPI struct {
 	rejectCreate400      bool
 	rewriteQuantities    bool
 	emptyNetworkResponse bool
+	templateImageOptions fakeTemplateImageOptions
+	templateWriteErrors  []fakeTemplateWriteError
 }
 
 func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 	t.Helper()
 
 	f := &fakeAPI{
-		t:          t,
-		templates:  map[string]*fakeTemplate{},
-		workspaces: map[string]*fakeWorkspace{},
-		secrets:    map[string]*fakeSecret{},
+		t:               t,
+		templates:       map[string]*fakeTemplate{},
+		workspaces:      map[string]*fakeWorkspace{},
+		secrets:         map[string]*fakeSecret{},
+		imageRegistries: map[string]*fakeImageRegistry{},
 		workspaceOptions: fakeWorkspaceOptions{
 			readErrors:           map[string][]int{},
 			statusScripts:        map[string][]string{},
@@ -185,6 +200,10 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		f.serveSecrets(w, r, parts)
 		return
 	}
+	if len(parts) >= 2 && parts[1] == "image-registries" {
+		f.serveImageRegistries(w, r, parts)
+		return
+	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = fmt.Fprint(w, `{"message":"not found"}`)
@@ -224,6 +243,10 @@ func (f *fakeAPI) create(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `{"message":"Forbidden"}`)
 		return
 	}
+	if len(f.templateWriteErrors) > 0 {
+		f.writeTemplateError(w)
+		return
+	}
 	if f.rejectCreate400 {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = fmt.Fprint(w, `{"message":"invalid template","fieldViolations":[{"field":"spec.cpu","description":"must be positive"},{"field":"spec.files","description":"too many entries"}]}`)
@@ -248,9 +271,13 @@ func (f *fakeAPI) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	template := templateFromRequest("", &request)
+	if !f.prepareCreatedTemplateImage(w, template, &request) {
+		return
+	}
 	f.nextID++
 	id := fmt.Sprintf("00000000-0000-0000-0000-%012d", f.nextID)
-	template := templateFromRequest(id, &request)
+	template.ID = id
 	f.normalizeQuantities(template)
 	f.templates[id] = template
 
@@ -279,6 +306,7 @@ func (f *fakeAPI) get(w http.ResponseWriter, id string) {
 		return
 	}
 
+	f.applyTemplateImageRead(template)
 	_ = json.NewEncoder(w).Encode(f.templateJSON(template))
 }
 
@@ -286,6 +314,10 @@ func (f *fakeAPI) update(w http.ResponseWriter, r *http.Request, id string) {
 	if f.forbidUpdate {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = fmt.Fprint(w, `{"message":"Forbidden"}`)
+		return
+	}
+	if len(f.templateWriteErrors) > 0 {
+		f.writeTemplateError(w)
 		return
 	}
 
@@ -309,6 +341,9 @@ func (f *fakeAPI) update(w http.ResponseWriter, r *http.Request, id string) {
 	}
 
 	updated := templateFromRequest(id, &request)
+	if !f.prepareUpdatedTemplateImage(w, template, updated, &request) {
+		return
+	}
 	f.normalizeQuantities(updated)
 	f.templates[id] = updated
 
@@ -349,6 +384,7 @@ func templateFromRequest(id string, request *fakeTemplateRequest) *fakeTemplate 
 	}
 
 	spec := request.Spec
+	template.ImageUser = spec.ImageUser
 	if spec.ArchiveRetention != nil {
 		template.KeepDeletedFor = *spec.ArchiveRetention
 	}
@@ -494,6 +530,8 @@ func (f *fakeAPI) templateJSON(template *fakeTemplate) map[string]any {
 		f.putEmpty(spec, "egressPolicy", map[string]any{})
 	}
 
+	f.addTemplateImageJSON(spec, template)
+
 	if len(spec) > 0 {
 		result["spec"] = spec
 	} else {
@@ -537,6 +575,8 @@ func (f *fakeAPI) getTemplate(id string) *fakeTemplate {
 		return nil
 	}
 	copy := *template
+	copy.ImageUser = fakeCopyImageUser(template.ImageUser)
+	copy.ImageUsersByReference = fakeCopyImageUsers(template.ImageUsersByReference)
 	return &copy
 }
 

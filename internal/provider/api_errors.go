@@ -11,6 +11,8 @@ import (
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
 
+const apiUnauthorizedDetail = "The API key was not accepted by the Kimchi API. Check the api_key provider attribute or KIMCHI_API_KEY environment variable."
+
 const (
 	serviceAccountRoleHint       = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer. Member is enough for what it creates itself, Owner also covers what others created."
 	serviceAccountCreateRoleHint = "For a service account, check its role in the console under Access control > Service accounts: a new one is a Viewer. Member is enough."
@@ -45,10 +47,7 @@ func apiBadRequestDetail(apiErr *kimchiapi.APIError) string {
 }
 
 func addAPIUnauthorized(diags *diag.Diagnostics) {
-	diags.AddError(
-		"Kimchi API key was not accepted",
-		"The API key was not accepted by the Kimchi API. Check the api_key provider attribute or KIMCHI_API_KEY environment variable.",
-	)
+	diags.AddError("Kimchi API key was not accepted", apiUnauthorizedDetail)
 }
 
 func apiErrorStatus(err error) int {

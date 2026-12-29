@@ -22,3 +22,7 @@ output-options:
     - SecretsAPI_UpdateSecret
     - SecretsAPI_DeleteSecret
     - SecretsAPI_SetSecretMappings
+    - ImageRegistriesAPI_CreateImageRegistry
+    - ImageRegistriesAPI_GetImageRegistry
+    - ImageRegistriesAPI_UpdateImageRegistry
+    - ImageRegistriesAPI_DeleteImageRegistry

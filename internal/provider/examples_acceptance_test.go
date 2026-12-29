@@ -41,12 +41,16 @@ func TestAccExamples(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if name == "image" {
+				fake.setTemplateImagesAlwaysReady(true)
+				defer fake.setTemplateImagesAlwaysReady(false)
+			}
 			cli := newTestTerraformCLI(t, exampleDir,
 				"KIMCHI_API_KEY=test-key",
 				"KIMCHI_ORGANIZATION_ID=org1",
 				"KIMCHI_API_URL="+fake.server.URL,
 			)
-			if name == "secret" {
+			if name == "secret" || name == "image" {
 				requireTerraformAtLeast(t, cli.terraform, 1, 11)
 			}
 			cli.mustRun("fmt", "-check", "-recursive")
@@ -65,11 +69,15 @@ func TestAccExamples(t *testing.T) {
 	fake.mu.Lock()
 	workspaceCount := len(fake.workspaces)
 	secretCount := len(fake.secrets)
+	registryCount := len(fake.imageRegistries)
 	fake.mu.Unlock()
 	if workspaceCount != 0 {
 		t.Errorf("fake API still holds %d workspaces after the example tests", workspaceCount)
 	}
 	if secretCount != 0 {
 		t.Errorf("fake API still holds %d secrets after the example tests", secretCount)
+	}
+	if registryCount != 0 {
+		t.Errorf("fake API still holds %d image registries after the example tests", registryCount)
 	}
 }

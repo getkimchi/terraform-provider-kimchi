@@ -27,6 +27,7 @@ type fakeWorkspace struct {
 	CPU                string
 	Memory             string
 	Storage            string
+	ImageReference     string
 	Network            *fakeNetwork
 	initializingReads  int
 	activeAfterRestart int
@@ -134,6 +135,11 @@ func (f *fakeAPI) createWorkspace(w http.ResponseWriter, r *http.Request) {
 		fakeWorkspaceError(w, http.StatusNotFound, "workspace template not found")
 		return
 	}
+	workspaceImage, imageReady := fakeTemplateWorkspaceImage(template)
+	if !imageReady {
+		fakeWorkspaceError(w, http.StatusBadRequest, "the image of the template is not ready: it is still being prepared, try again in a few minutes")
+		return
+	}
 	if request.IdleTimeout != nil && !validFakeWorkspaceIdleTimeout(*request.IdleTimeout) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = fmt.Fprint(w, `{"message":"invalid workspace","fieldViolations":[{"field":"idleTimeout","description":"must be 0s or at least 3600s in seconds form"}]}`)
@@ -150,6 +156,7 @@ func (f *fakeAPI) createWorkspace(w http.ResponseWriter, r *http.Request) {
 		CPU:               defaultWorkspaceQuantity(template.CPU, "2"),
 		Memory:            defaultWorkspaceQuantity(template.Memory, "4Gi"),
 		Storage:           defaultWorkspaceQuantity(template.Storage, "10Gi"),
+		ImageReference:    workspaceImage,
 		Network:           copyFakeNetwork(template.Network),
 		initializingReads: 2,
 	}

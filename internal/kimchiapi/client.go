@@ -147,7 +147,7 @@ func (c *Client) CreateWorkspaceTemplate(ctx context.Context, organizationID str
 		return nil, err
 	}
 
-	resp, err := c.api.WorkspaceTemplatesAPICreateWorkspaceTemplateWithResponse(ctx, organizationID, template)
+	resp, err := c.writeAPI.WorkspaceTemplatesAPICreateWorkspaceTemplateWithResponse(ctx, organizationID, template)
 	if err != nil {
 		return nil, &TransportError{Method: http.MethodPost, URL: c.baseURL, Err: err}
 	}
@@ -191,7 +191,7 @@ func (c *Client) UpdateWorkspaceTemplate(ctx context.Context, organizationID, id
 		return nil, err
 	}
 
-	resp, err := c.api.WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithResponse(ctx, organizationID, id, template)
+	resp, err := c.writeAPI.WorkspaceTemplatesAPIUpdateWorkspaceTemplateWithResponse(ctx, organizationID, id, template)
 	if err != nil {
 		return nil, &TransportError{Method: http.MethodPatch, URL: c.baseURL, Err: err}
 	}

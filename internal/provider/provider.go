@@ -132,9 +132,10 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
-		NewWorkspaceTemplateResource,
+		func() resource.Resource { return newWorkspaceTemplateResource(p.workspacePollInterval) },
 		func() resource.Resource { return newWorkspaceResource(p.workspacePollInterval) },
 		NewSecretResource,
+		NewImageRegistryResource,
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -15,17 +16,21 @@ import (
 )
 
 type workspaceTemplateModel struct {
-	ID             types.String  `tfsdk:"id"`
-	Name           types.String  `tfsdk:"name"`
-	Description    types.String  `tfsdk:"description"`
-	CPU            quantityValue `tfsdk:"cpu"`
-	Memory         quantityValue `tfsdk:"memory"`
-	Storage        quantityValue `tfsdk:"storage"`
-	Packages       types.Set     `tfsdk:"devkit_packages"`
-	Network        types.Object  `tfsdk:"network"`
-	StartupScript  types.String  `tfsdk:"startup_script"`
-	Files          types.Map     `tfsdk:"files"`
-	KeepDeletedFor types.String  `tfsdk:"keep_deleted_for"`
+	ID             types.String   `tfsdk:"id"`
+	Name           types.String   `tfsdk:"name"`
+	Description    types.String   `tfsdk:"description"`
+	CPU            quantityValue  `tfsdk:"cpu"`
+	Memory         quantityValue  `tfsdk:"memory"`
+	Storage        quantityValue  `tfsdk:"storage"`
+	Packages       types.Set      `tfsdk:"devkit_packages"`
+	Network        types.Object   `tfsdk:"network"`
+	StartupScript  types.String   `tfsdk:"startup_script"`
+	Files          types.Map      `tfsdk:"files"`
+	KeepDeletedFor types.String   `tfsdk:"keep_deleted_for"`
+	Image          types.String   `tfsdk:"image"`
+	ImageUser      types.Object   `tfsdk:"image_user"`
+	ImageStatus    types.String   `tfsdk:"image_status"`
+	Timeouts       timeouts.Value `tfsdk:"timeouts"`
 }
 
 type networkModel struct {
@@ -63,6 +68,15 @@ func apiTemplateFromModel(ctx context.Context, model *workspaceTemplateModel) (k
 	if value, ok := knownString(model.Storage); ok && value != "" {
 		resources := ensureResources(spec)
 		resources.PvcSize = &value
+	}
+
+	if value, ok := knownString(model.Image); ok {
+		spec.ImageReference = &value
+	}
+	if !model.ImageUser.IsNull() && !model.ImageUser.IsUnknown() {
+		user, d := templateImageUserToAPI(ctx, model.ImageUser)
+		diags.Append(d...)
+		spec.ImageUser = user
 	}
 
 	if !model.Packages.IsNull() && !model.Packages.IsUnknown() {
@@ -159,19 +173,24 @@ func modelFromAPI(ctx context.Context, template *kimchiapi.WorkspaceTemplate, pr
 	var initScript *string
 	var files *map[string]string
 	var archiveRetention *string
+	var imageUser *kimchiapi.ImageUser
 
+	model.Image = templateImageFromAPI(template)
+	model.ImageStatus = templateImageStatusFromAPI(template)
 	if template.Spec != nil {
 		dependencies = template.Spec.Dependencies
 		egress = template.Spec.EgressPolicy
 		initScript = template.Spec.InitScript
 		files = template.Spec.Files
 		archiveRetention = template.Spec.ArchiveRetention
+		imageUser = template.Spec.ImageUser
 		if template.Spec.Resources != nil {
 			cpu = template.Spec.Resources.Cpu
 			memory = template.Spec.Resources.Memory
 			storage = template.Spec.Resources.PvcSize
 		}
 	}
+	model.ImageUser = templateImageUserFromAPI(imageUser)
 
 	// Quantities have no meaningful empty representation: an empty value is
 	// always treated as unset, unlike free-form strings and collections.

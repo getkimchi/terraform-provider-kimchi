@@ -10,13 +10,20 @@ import (
 )
 
 func (r *workspaceTemplateResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+	if req.Plan.Raw.IsNull() {
 		return
 	}
 	var plan, state workspaceTemplateModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() || plan.ID.IsUnknown() {
+	creating := req.State.Raw.IsNull()
+	if !creating {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("image_status"), plannedTemplateImageStatus(plan, state, creating))...)
+	if resp.Diagnostics.HasError() || creating || plan.ID.IsUnknown() {
 		return
 	}
 
@@ -42,6 +49,8 @@ func templateCreationOnlyChanges(plan, state workspaceTemplateModel) []string {
 		{"startup_script", plan.StartupScript, state.StartupScript},
 		{"files", plan.Files, state.Files},
 		{"keep_deleted_for", plan.KeepDeletedFor, state.KeepDeletedFor},
+		{"image", plan.Image, state.Image},
+		{"image_user", plan.ImageUser, state.ImageUser},
 	} {
 		if !item.planned.Equal(item.prior) {
 			changed = append(changed, item.name)

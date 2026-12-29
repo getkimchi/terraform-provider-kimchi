@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -23,17 +25,18 @@ import (
 type workspaceTemplateResource struct {
 	client         *kimchiapi.Client
 	organizationID string
+	pollInterval   time.Duration
 }
 
-func NewWorkspaceTemplateResource() resource.Resource {
-	return &workspaceTemplateResource{}
+func newWorkspaceTemplateResource(pollInterval time.Duration) resource.Resource {
+	return &workspaceTemplateResource{pollInterval: pollInterval}
 }
 
 func (r *workspaceTemplateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_workspace_template"
 }
 
-func (r *workspaceTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *workspaceTemplateResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "A saved recipe (size, tools, network rules) from which developers create cloud workspaces.",
 		Attributes: map[string]schema.Attribute{
@@ -145,6 +148,19 @@ func (r *workspaceTemplateResource) Schema(_ context.Context, _ resource.SchemaR
 					sameDurationAsState{},
 				},
 			},
+			"image": schema.StringAttribute{
+				Description: "Address of a container image for workspaces, with a tag or a digest, for example \"registry.example.com/team/app:1.2\". Without it workspaces use the default image.",
+				Optional:    true,
+				Validators: []validator.String{
+					stringValidator{summary: "Invalid image", validate: validateTemplateImage},
+				},
+			},
+			"image_user": templateImageUserSchema(),
+			"image_status": schema.StringAttribute{
+				Description: "READY, IMPORTING or FAILED. Null without an image.",
+				Computed:    true,
+			},
+			"timeouts": timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true}),
 		},
 	}
 }
@@ -173,6 +189,11 @@ func (r *workspaceTemplateResource) Create(ctx context.Context, req resource.Cre
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	timeout, diags := plan.Timeouts.Create(ctx, defaultTemplateImageTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	template, diags := apiTemplateFromModel(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
@@ -198,6 +219,10 @@ func (r *workspaceTemplateResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	r.finishTemplateImageWrite(ctx, timeout, plan, created, true, &resp.State, &resp.Diagnostics)
 }
 
 func (r *workspaceTemplateResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -231,6 +256,9 @@ func (r *workspaceTemplateResource) Read(ctx context.Context, req resource.ReadR
 	clearExternallyRemovedAllowNetwork(&model, template, state)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
+	if !resp.Diagnostics.HasError() {
+		addTemplateImageReadWarning(&resp.Diagnostics, model, template)
+	}
 }
 
 func (r *workspaceTemplateResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -245,11 +273,24 @@ func (r *workspaceTemplateResource) Update(ctx context.Context, req resource.Upd
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	timeout, diags := plan.Timeouts.Update(ctx, defaultTemplateImageTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	template, diags := apiTemplateFromModel(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+
+	if plan.Image.IsNull() && !state.Image.IsNull() && !state.Image.IsUnknown() {
+		empty := ""
+		template.Spec.ImageReference = &empty
+	}
+	if !plan.Image.IsNull() && !plan.Image.IsUnknown() && plan.ImageUser.IsNull() {
+		template.Spec.ImageUser = &kimchiapi.ImageUser{}
 	}
 
 	updated, err := r.client.UpdateWorkspaceTemplate(ctx, r.organizationID, state.ID.ValueString(), template)
@@ -270,6 +311,10 @@ func (r *workspaceTemplateResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	r.finishTemplateImageWrite(ctx, timeout, plan, updated, false, &resp.State, &resp.Diagnostics)
 }
 
 func (r *workspaceTemplateResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -310,7 +355,7 @@ func addAPIError(diags *diag.Diagnostics, action, name string, err error) {
 
 	switch apiErr.StatusCode {
 	case 400:
-		addAPIBadRequest(diags, "Kimchi API rejected the workspace template", apiErr)
+		addAPIBadRequest(diags, "Kimchi API rejected the workspace template", withoutImageErrorCode(apiErr))
 	case 401:
 		addAPIUnauthorized(diags)
 	case 403:

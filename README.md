@@ -1,13 +1,14 @@
 # Terraform provider for Kimchi (early prototype)
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
-workspace templates, workspaces and secrets. A template is a saved recipe (size,
-tools, network rules). A workspace is the cloud machine that a developer works
-in. A secret is a value that Kimchi adds to requests to one host.
+workspace templates, workspaces, secrets and connections to image registries.
+A template is a saved recipe (size, tools, network rules). A workspace is the
+cloud machine that a developer works in. A secret is a value that Kimchi adds
+to requests to one host. An image registry stores container images.
 
-**Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`
-and `kimchi_secret` are implemented. There is no data source and no list
-operation.
+**Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
+`kimchi_secret` and `kimchi_image_registry` are implemented. There is no data
+source and no list operation.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
@@ -16,8 +17,8 @@ Terraform compares your configuration with the resources that exist.
 ## Requirements
 
 - Go 1.26.0 or later (to build)
-- Terraform 1.6 or later; `kimchi_secret` needs 1.11 or later (tested with
-  1.6.6, 1.9.8, 1.11.4 and 1.17.3)
+- Terraform 1.6 or later; `kimchi_secret` and `kimchi_image_registry` need
+  1.11 or later (tested with 1.6.6, 1.9.8, 1.11.4 and 1.17.3)
 - A Kimchi API key for real use; tests with the fake API need no credentials
   and do not contact Kimchi
 
@@ -123,7 +124,10 @@ templates, workspaces and secrets, and change what it created itself. It
 needs the Owner role only for templates and workspaces that somebody else
 created. A new service account is a Viewer and can neither create nor change
 anything; change its role in the console under Access control > Service
-accounts.
+accounts. Connecting a registry needs the API key of a person who is an
+organization owner, so keep registries in a configuration of their own when the
+rest is applied by a pipeline; the template then uses the image address as
+plain text.
 
 ## Resource `kimchi_workspace_template`
 
@@ -154,7 +158,11 @@ resource "kimchi_workspace_template" "backend" {
 | `cpu` | optional string | Kubernetes quantity, must be greater than 0 (for example `"500m"`, `"4"`). |
 | `memory` | optional string | Kubernetes quantity, at least `1Mi`. |
 | `storage` | optional string | Kubernetes quantity, at least `4Gi`. |
-| `devkit_packages` | optional set of strings | Command-line tools that Kimchi installs with devkit. At most 50 entries, each 1–128 chars, in `[registry:]tool[@version]` format. Sent sorted. Only new workspaces get a later change. A package that cannot be installed does not stop the apply; see "When is it ready?". |
+| `devkit_packages` | optional set of strings | Command-line tools that Kimchi installs with devkit. At most 50 entries, each 1–128 chars, in `[registry:]tool[@version]` format. Sent sorted. Only new workspaces get a later change. A package that cannot be installed does not stop the apply; see "When is it ready?". Cannot be combined with `image`. |
+| `image` | optional string | Container image address with a tag or digest, without a URL scheme. At most 1024 characters. Only new workspaces get a later change. |
+| `image_user` | optional object | User and group for workspaces in the image: optional `uid`, `gid`, `username`, `home`, `working_dir` and `shell`. Unset fields are read from the image. Requires `image`; only new workspaces get a later change. |
+| `image_status` | computed string | Image preparation status: `READY`, `IMPORTING` or `FAILED`. Empty without `image`. |
+| `timeouts` | optional object | `create` and `update` timeouts for waiting for an image. Both default to 1 hour. |
 | `network` | optional object | `default` is `"deny"` (the default) or `"allow"`; `allowed` and `denied` are optional sets of at most 100 lowercase destinations each. Sent sorted. When `network` is omitted, workspaces have no internet access; `default = "allow"` opens it. |
 | `startup_script` | optional string | At most 65536 bytes. Stored byte for byte. Only new workspaces get a later change. |
 | `files` | optional map of strings | At most 32 entries, keyed by home-relative path. Stored byte for byte. Only new workspaces get a later change. |
@@ -169,6 +177,139 @@ Import an existing template by ID:
 ```sh
 terraform import kimchi_workspace_template.backend <template-id>
 ```
+
+### Use your own image
+
+A container image holds the system for a workspace.
+
+What the image needs:
+
+- It brings its own tools. Kimchi does not install coding agents, the Kimchi CLI or dependencies in it.
+- Workspaces do not run as root.
+- Files that the image has in the home folder are not visible in a workspace.
+- It needs glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or later. Alpine images are not supported.
+- It has to be built for `linux/amd64`.
+
+First connect its registry, then use its host in the image address:
+
+```hcl
+resource "kimchi_workspace_template" "app" {
+  name  = "app"
+  image = "${kimchi_image_registry.company.host}/team/app:1.2"
+}
+```
+
+The reference makes Terraform connect the registry before saving the template
+and remove the registry after removing the template. If you write the address
+as plain text, use `depends_on = [kimchi_image_registry.company]` in the
+template instead.
+
+The address needs a tag, such as `:1.2`, or a digest, such as
+`registry.example.com/team/app@sha256:...`. A tag names a version; a digest
+identifies exact image content. The tag `latest` is refused. Kimchi resolves a
+tag to an exact version once, when it saves the template. Pushing another image
+to the same tag does not change the template. Use a new tag, or a digest, which
+never changes.
+
+Apply waits until the image is ready, for at most 1 hour. Set `timeouts` to
+change that:
+
+```hcl
+timeouts = { create = "2h", update = "2h" }
+```
+
+When an image changes, new workspaces get the last image that worked until the
+new one is ready. If preparation fails or the wait times out during creation,
+the template still exists but Terraform taints it: the next apply replaces it.
+Run `terraform untaint kimchi_workspace_template.app` to keep it instead; the
+next apply then tries an update. After a failure or timeout during an update,
+the template is not tainted and the next apply tries again. When preparing an
+image failed, `terraform plan` shows a warning with the reason.
+
+Usually `image_user` is not needed: Kimchi reads the user and its settings from
+the image. It helps when the image names no user or names the wrong one:
+
+```hcl
+image_user = {
+  username    = "app"
+  uid         = 1000
+  gid         = 1000
+  home        = "/home/app"
+  working_dir = "/home/app/src"
+  shell       = "/bin/sh"
+}
+```
+
+`username` is the account name; `uid` and `gid` are its numeric user and group
+IDs (1 to 2147483647, not root); `home` is its home directory; `working_dir` is
+the initial directory and must be inside `home`; and `shell` is the full path
+to its shell. Leave fields that should come from the image out. `working_dir`
+requires `home`. Only new workspaces get a change to these settings; existing
+workspaces keep their user. With wrong values, a workspace may not start.
+
+`image` and `devkit_packages` cannot be combined.
+`startup_script`, `files`, `network`, `cpu`, `memory` and `storage` work as
+before. Existing workspaces keep the image they were created with; only new
+workspaces get another image. Use the lifecycle rule below to replace managed
+workspaces when the image changes. Without `image`, workspaces use the default
+image. Removing `image` returns new workspaces to it.
+
+## Resource `kimchi_image_registry`
+
+The console calls these connections **Container registries**. This resource
+stores the login for one registry so that workspace templates can use its
+images.
+
+```hcl
+resource "kimchi_image_registry" "company" {
+  name     = "Company registry"
+  host     = "registry.example.com"
+  username = "robot"
+  token    = var.registry_token
+}
+
+variable "registry_token" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `id` | computed string | Stable identifier. It does not change during an update. |
+| `name` | required string | Unique name shown in the console. 1–255 characters, not blank, with no white space at either end. Changing it renames the same connection without sending the token again. |
+| `host` | required string | Lowercase registry host without a scheme or path, such as `registry.example.com` or `docker.io`. At most 255 characters. Another host replaces the connection. `docker.io` and `index.docker.io` are the same registry; changing between them changes nothing. |
+| `username` | required string | Registry user name. 1–255 characters, not blank, with no white space at either end. Changing it updates the same connection and sends the token again. |
+| `token` | required, sensitive, write-only string | 1–8192 characters. White space around it is removed. Terraform 1.11 or later is required. Changing it updates the same connection. |
+| `token_updated_at` | computed string | Time at which Terraform last sent a full login update: at creation, after a token or username change, after import, or after a change made elsewhere. |
+
+Only an organization owner can connect, change or remove a registry. Run
+Terraform with the API key of a person who is an owner.
+
+The token is kept [as described for
+`kimchi_secret`](#resource-kimchi_secret). That section also explains ephemeral
+variables and saved plan files.
+
+If the registry login stops working, the next plan warns **The registry login
+does not work** but shows no change by itself. Check the username, set a new
+token and run Terraform again. If somebody changes the registry elsewhere, the
+next plan warns; the apply restores the configured name and username and sends
+the configured token again, because Terraform cannot see whether that token
+changed. If somebody deletes it elsewhere, the next apply creates it again.
+
+Import an existing connection by ID:
+
+```sh
+terraform import kimchi_image_registry.company <registry-id>
+```
+
+The first apply after import sends the configured token.
+
+Destroy removes the connection and its token from Kimchi. Template images that
+are ready keep working; images still being prepared fail.
+
+See `examples/image` for a complete example and its Terraform tests.
 
 ## Resource `kimchi_workspace`
 
@@ -237,8 +378,8 @@ network rules, no network change is planned or sent.
 |---|---|---|
 | You edit the template | `cpu`, `memory`, `storage` or network rules | Updates the workspace in the same apply. Files stay. A running workspace must restart, which needs `allow_restart = true`. Without it, the plan warns and the apply stops at this workspace after changing the template. |
 | You edit the template | Smaller `storage` | Keeps the current storage and warns that it cannot shrink. |
-| You edit the template | `devkit_packages`, `startup_script`, `files` or `keep_deleted_for` | Leaves existing workspaces alone; only new workspaces get them. The plan says so. `terraform apply -replace=kimchi_workspace.dev` rebuilds the workspace, empty. See the lifecycle example below to do this on every package change. |
-| You choose another template or rename the template | Template ID | The same workspace follows the new template's size and network rules. It keeps the packages, startup script and files it already has. |
+| You edit the template | `devkit_packages`, `image`, `startup_script`, `files` or `keep_deleted_for` | Leaves existing workspaces alone; only new workspaces get them. The plan says so. `terraform apply -replace=kimchi_workspace.dev` rebuilds the workspace, empty. See the lifecycle example below to do this on every package or image change. |
+| You choose another template or rename the template | Template ID | The same workspace follows the new template's size and network rules. It keeps the packages, image, startup script and files it already has. |
 | You remove `template.network` | Network rules | Applies the template's current rules. Without template rules, the workspace has no internet access. |
 | Kimchi reports `TERMINATED` | Workspace lifecycle | Warns on every plan. Replace it for a new, empty one, or destroy it. |
 | You edit the workspace | `name` | Renames the same workspace in place. |
@@ -253,11 +394,14 @@ network rules, no network change is planned or sent.
 
 A restart stops running programs and sessions. Files in the home directory
 stay. A rebuild deletes the old workspace with its files and creates a new,
-empty one. To rebuild whenever the packages change, use:
+empty one. To rebuild whenever the packages or image change, use:
 
 ```hcl
 lifecycle {
-  replace_triggered_by = [kimchi_workspace_template.backend.devkit_packages]
+  replace_triggered_by = [
+    kimchi_workspace_template.backend.devkit_packages,
+    kimchi_workspace_template.backend.image,
+  ]
 }
 ```
 
@@ -394,9 +538,10 @@ If none is available, install Terraform or set its path explicitly:
 make testacc TF_ACC_TERRAFORM_PATH=/path/to/terraform
 ```
 
-The acceptance tests cover empty API fields, secret updates, values that never
-show up, drift, import, replacement, network removal, ended workspaces, restart
-rules, deletion, error messages, and workspace readiness.
+The acceptance tests cover empty API fields, secret and registry updates,
+values that never show up, drift, import, replacement, custom images, network
+removal, ended workspaces, restart rules, deletion, error messages, and
+readiness.
 
 ### Test with Terraform
 
@@ -418,8 +563,8 @@ has six runs: create, change memory, change packages and rename the workspace,
 plus two runs that check that nothing is left to change after creating and
 after changing the memory. The test also checks that memory updates and
 renaming keep the same workspace, and that package-only template changes leave
-it alone. The template and secret examples have their own test suites in
-`examples/template` and `examples/secret`.
+it alone. The template, secret and image examples have their own test suites in
+`examples/template`, `examples/secret` and `examples/image`.
 
 The workspace test starts a real machine for a few minutes, which may cost
 money. At the end it deletes its workspace and template for good. If a test was
@@ -435,6 +580,7 @@ interrupted, delete anything with those test names in the Kimchi console.
 - `examples/template` – a workspace template and its Terraform tests
 - `examples/workspace` – a template, a workspace, and their Terraform tests
 - `examples/secret` – a secret and its Terraform tests
+- `examples/image` – an image registry, a template with an image, and their Terraform tests
 
 ## License
 
