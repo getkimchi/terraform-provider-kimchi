@@ -1,7 +1,12 @@
 package provider
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -11,6 +16,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
@@ -557,5 +564,43 @@ func TestFixed6(t *testing.T) {
 	}
 	if got := fixed6(""); got != "0.000000" {
 		t.Errorf("expected 0.000000 for empty, got %s", got)
+	}
+}
+
+// --- Auth redaction release gate ---
+
+func TestBudgetTokenRedaction(t *testing.T) {
+	t.Parallel()
+
+	const token = "super-secret-budget-token-value"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-API-Key"); got != token {
+			t.Errorf("expected the token to be sent as X-API-Key")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"budgetLimitUsd":"100.000000","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	}))
+	defer srv.Close()
+
+	var buf bytes.Buffer
+	ctx := tflogtest.RootLogger(context.Background(), &buf)
+
+	client, err := kimchiapi.New(srv.URL, token, "test")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	_, err = client.GetAPIKeyBudget(ctx, "org1", "key-1")
+	if err != nil {
+		t.Fatalf("GetAPIKeyBudget: %v", err)
+	}
+
+	out := buf.String()
+	if out == "" {
+		t.Fatal("expected some debug logging to be captured")
+	}
+	if strings.Contains(out, token) {
+		t.Fatalf("API TOKEN LEAKED into log output:\n%s", out)
 	}
 }

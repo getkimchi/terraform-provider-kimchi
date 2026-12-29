@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // Budget domain types and client for the ai-optimizer budgets API
@@ -491,6 +493,15 @@ func (c *Client) doRequest(ctx context.Context, method, url string, body interfa
 	if err != nil {
 		return fmt.Errorf("building request: %w", err)
 	}
+	// Register tflog masks so the API key never appears in debug logs:
+	// value masking (render-agnostic) + header-key masking (targeted).
+	ctx = tflog.MaskAllFieldValuesStrings(ctx, c.apiKey)
+	ctx = tflog.MaskFieldValuesWithFieldKeys(ctx, "X-API-Key", "Authorization")
+	req = req.WithContext(ctx)
+	tflog.Debug(ctx, "budget API request", map[string]interface{}{
+		"method": method,
+		"url":    url,
+	})
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-API-Key", c.apiKey)

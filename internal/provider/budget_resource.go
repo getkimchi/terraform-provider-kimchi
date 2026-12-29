@@ -8,13 +8,16 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
@@ -187,6 +190,17 @@ func budgetIsNotFound(err error) bool {
 	return kimchiapi.IsBudgetNotFound(err)
 }
 
+// budgetSetIdentity populates the resource identity (organization plus the
+// owner attribute) on the given response identity. It is a no-op when the
+// framework did not supply an identity object (e.g. Terraform < 1.17).
+func budgetSetIdentity(ctx context.Context, diags diag.Diagnostics, identity *tfsdk.ResourceIdentity, orgID, ownerAttr, ownerID string) {
+	if identity == nil {
+		return
+	}
+	diags.Append(identity.SetAttribute(ctx, path.Root("organization_id"), orgID)...)
+	diags.Append(identity.SetAttribute(ctx, path.Root(ownerAttr), ownerID)...)
+}
+
 // --- API Key Budget Resource ---
 
 func NewAPIKeyBudgetResource() resource.Resource {
@@ -197,8 +211,25 @@ type apiKeyBudgetResource struct {
 	data *providerData
 }
 
+var _ resource.ResourceWithIdentity = (*apiKeyBudgetResource)(nil)
+
 func (r *apiKeyBudgetResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_api_key_budget"
+}
+
+func (r *apiKeyBudgetResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"organization_id": identityschema.StringAttribute{
+				Description:       "Organization ID.",
+				RequiredForImport: true,
+			},
+			"api_key_id": identityschema.StringAttribute{
+				Description:       "ID of the API key.",
+				RequiredForImport: true,
+			},
+		},
+	}
 }
 
 func (r *apiKeyBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -251,6 +282,7 @@ func (r *apiKeyBudgetResource) Create(ctx context.Context, req resource.CreateRe
 	plan.ID = types.StringValue(apiKeyID)
 	plan.OrganizationID = types.StringValue(orgID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "api_key_id", apiKeyID)
 }
 
 func (r *apiKeyBudgetResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -319,7 +351,7 @@ func (r *apiKeyBudgetResource) Delete(ctx context.Context, req resource.DeleteRe
 }
 
 func (r *apiKeyBudgetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("id"), path.Root("api_key_id"), req, resp)
 	if err := resp.State.SetAttribute(ctx, path.Root("api_key_id"), req.ID); err != nil {
 		resp.Diagnostics.Append(err...)
 	}
@@ -340,8 +372,25 @@ type userBudgetResource struct {
 	data *providerData
 }
 
+var _ resource.ResourceWithIdentity = (*userBudgetResource)(nil)
+
 func (r *userBudgetResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_user_budget"
+}
+
+func (r *userBudgetResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"organization_id": identityschema.StringAttribute{
+				Description:       "Organization ID.",
+				RequiredForImport: true,
+			},
+			"user_id": identityschema.StringAttribute{
+				Description:       "ID of the user.",
+				RequiredForImport: true,
+			},
+		},
+	}
 }
 
 func (r *userBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -481,6 +530,7 @@ func (r *userBudgetResource) upsert(ctx context.Context, req *resource.CreateReq
 	plan.ID = types.StringValue(userID)
 	plan.OrganizationID = types.StringValue(orgID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "user_id", userID)
 }
 
 func (r *userBudgetResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -503,7 +553,7 @@ func (r *userBudgetResource) Delete(ctx context.Context, req resource.DeleteRequ
 }
 
 func (r *userBudgetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("id"), path.Root("user_id"), req, resp)
 	if err := resp.State.SetAttribute(ctx, path.Root("user_id"), req.ID); err != nil {
 		resp.Diagnostics.Append(err...)
 	}
@@ -524,8 +574,25 @@ type teamBudgetResource struct {
 	data *providerData
 }
 
+var _ resource.ResourceWithIdentity = (*teamBudgetResource)(nil)
+
 func (r *teamBudgetResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_team_budget"
+}
+
+func (r *teamBudgetResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"organization_id": identityschema.StringAttribute{
+				Description:       "Organization ID.",
+				RequiredForImport: true,
+			},
+			"team_id": identityschema.StringAttribute{
+				Description:       "ID of the team.",
+				RequiredForImport: true,
+			},
+		},
+	}
 }
 
 func (r *teamBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -588,6 +655,7 @@ func (r *teamBudgetResource) Create(ctx context.Context, req resource.CreateRequ
 	plan.OrganizationID = types.StringValue(orgID)
 	plan.BudgetType = stringOrNull(string(result.BudgetType))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "team_id", teamID)
 }
 
 func (r *teamBudgetResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -662,7 +730,7 @@ func (r *teamBudgetResource) Delete(ctx context.Context, req resource.DeleteRequ
 }
 
 func (r *teamBudgetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("id"), path.Root("team_id"), req, resp)
 	if err := resp.State.SetAttribute(ctx, path.Root("team_id"), req.ID); err != nil {
 		resp.Diagnostics.Append(err...)
 	}
@@ -683,8 +751,25 @@ type organizationBudgetResource struct {
 	data *providerData
 }
 
+var _ resource.ResourceWithIdentity = (*organizationBudgetResource)(nil)
+
 func (r *organizationBudgetResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_organization_budget"
+}
+
+func (r *organizationBudgetResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"organization_id": identityschema.StringAttribute{
+				Description:       "Organization ID.",
+				RequiredForImport: true,
+			},
+			"budget_type": identityschema.StringAttribute{
+				Description:       "Budget type (per_user or pooled).",
+				RequiredForImport: true,
+			},
+		},
+	}
 }
 
 func (r *organizationBudgetResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -740,6 +825,7 @@ func (r *organizationBudgetResource) Create(ctx context.Context, req resource.Cr
 	plan.OrganizationID = types.StringValue(orgID)
 	plan.BudgetType = stringOrNull(string(result.BudgetType))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "budget_type", plan.BudgetType.ValueString())
 }
 
 func (r *organizationBudgetResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -810,7 +896,7 @@ func (r *organizationBudgetResource) Delete(ctx context.Context, req resource.De
 }
 
 func (r *organizationBudgetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("id"), path.Root("budget_type"), req, resp)
 	if err := resp.State.SetAttribute(ctx, path.Root("budget_type"), req.ID); err != nil {
 		resp.Diagnostics.Append(err...)
 	}

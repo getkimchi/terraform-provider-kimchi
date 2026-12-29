@@ -24,6 +24,15 @@ var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServe
 	"kimchi": providerserver.NewProtocol6WithError(New("test")()),
 }
 
+// liveTestCredentials are captured from the environment before TestMain
+// unsets the provider env vars. Live acceptance tests (TestAccLiveBudget*)
+// use them; when they are empty those tests skip.
+var (
+	liveAPIKey         = os.Getenv("KIMCHI_API_KEY")
+	liveAPIURL         = os.Getenv("KIMCHI_API_URL")
+	liveOrganizationID = os.Getenv("KIMCHI_ORGANIZATION_ID")
+)
+
 func TestMain(m *testing.M) {
 	if os.Getenv(testProviderServerEnv) != "" {
 		opts := providerserver.ServeOpts{Address: "registry.terraform.io/getkimchi/kimchi"}
