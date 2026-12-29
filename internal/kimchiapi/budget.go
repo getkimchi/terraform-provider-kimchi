@@ -119,11 +119,11 @@ type wireProviderBudget struct {
 }
 
 type wireBudgetFields struct {
-	OrganizationID string `json:"organizationId"`
-	BudgetLimitUSD string `json:"budgetLimitUsd"`
-	TotalSpendUSD  string `json:"totalSpendUsd"`
-	UsagePct        string `json:"usagePct"`
-	Exhausted       bool   `json:"exhausted"`
+	OrganizationID  string               `json:"organizationId"`
+	BudgetLimitUSD  string               `json:"budgetLimitUsd"`
+	TotalSpendUSD   string               `json:"totalSpendUsd"`
+	UsagePct        string               `json:"usagePct"`
+	Exhausted       bool                 `json:"exhausted"`
 	ProviderBudgets []wireProviderBudget `json:"providerBudgets,omitempty"`
 }
 
@@ -140,7 +140,7 @@ type wireUserBudget struct {
 	LimitType      string `json:"limitType,omitempty"`
 	wireBudgetFields
 	ResolvedBudgetLimitUSD string `json:"resolvedBudgetLimitUsd,omitempty"`
-	ResolvedBudgetType      string `json:"resolvedBudgetType,omitempty"`
+	ResolvedBudgetType     string `json:"resolvedBudgetType,omitempty"`
 }
 
 type wireTeamBudget struct {
@@ -165,9 +165,9 @@ const (
 
 	wireLimitTypeCapped    = "BUDGET_LIMIT_TYPE_CAPPED"
 	wireLimitTypeUnlimited = "BUDGET_LIMIT_TYPE_UNLIMITED"
-	wireLimitTypeInherit    = "BUDGET_LIMIT_TYPE_INHERIT"
+	wireLimitTypeInherit   = "BUDGET_LIMIT_TYPE_INHERIT"
 
-	wireProviderLimitDisabled   = "PROVIDER_BUDGET_LIMIT_TYPE_DISABLED"
+	wireProviderLimitDisabled  = "PROVIDER_BUDGET_LIMIT_TYPE_DISABLED"
 	wireProviderLimitUnlimited = "PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED"
 	wireProviderLimitCapped    = "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED"
 )
@@ -270,13 +270,13 @@ func fromWireProviderBudgets(entries []wireProviderBudget) []ProviderBudgetEntry
 
 func fromWireBudgetFields(w wireBudgetFields) (BudgetConfig, BudgetStatus) {
 	return BudgetConfig{
-			BudgetLimitUSD:  w.BudgetLimitUSD,
-			ProviderBudgets: fromWireProviderBudgets(w.ProviderBudgets),
-		}, BudgetStatus{
-			TotalSpendUSD: w.TotalSpendUSD,
-			UsagePct:       w.UsagePct,
-			Exhausted:      w.Exhausted,
-		}
+		BudgetLimitUSD:  w.BudgetLimitUSD,
+		ProviderBudgets: fromWireProviderBudgets(w.ProviderBudgets),
+	}, BudgetStatus{
+		TotalSpendUSD: w.TotalSpendUSD,
+		UsagePct:      w.UsagePct,
+		Exhausted:     w.Exhausted,
+	}
 }
 
 func (c *Client) budgetPath(organizationID, suffix string) string {
@@ -293,7 +293,7 @@ func (c *Client) UpdateAPIKeyBudget(ctx context.Context, organizationID, apiKeyI
 	return APIKeyBudget{
 		OrganizationID: out.OrganizationID,
 		APIKeyID:       out.APIKeyID,
-		BudgetConfig:  cfg,
+		BudgetConfig:   cfg,
 		Status:         status,
 	}, nil
 }
@@ -308,7 +308,7 @@ func (c *Client) GetAPIKeyBudget(ctx context.Context, organizationID, apiKeyID s
 	return APIKeyBudget{
 		OrganizationID: out.OrganizationID,
 		APIKeyID:       out.APIKeyID,
-		BudgetConfig:  cfg,
+		BudgetConfig:   cfg,
 		Status:         status,
 	}, nil
 }
@@ -325,11 +325,12 @@ func (c *Client) UpdateUserBudget(ctx context.Context, organizationID, userID st
 		return UserBudget{}, err
 	}
 	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
+	cfg.LimitType = limitTypeFromWire(out.LimitType)
 	return UserBudget{
-		OrganizationID: out.OrganizationID,
-		UserID:         out.UserID,
-		BudgetConfig:   cfg,
-		Status:          status,
+		OrganizationID:         out.OrganizationID,
+		UserID:                 out.UserID,
+		BudgetConfig:           cfg,
+		Status:                 status,
 		ResolvedBudgetLimitUSD: out.ResolvedBudgetLimitUSD,
 		ResolvedBudgetType:     userResolvedTypeFromWire(out.ResolvedBudgetType),
 	}, nil
@@ -342,11 +343,12 @@ func (c *Client) GetUserBudget(ctx context.Context, organizationID, userID strin
 		return UserBudget{}, err
 	}
 	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
+	cfg.LimitType = limitTypeFromWire(out.LimitType)
 	return UserBudget{
-		OrganizationID: out.OrganizationID,
-		UserID:         out.UserID,
-		BudgetConfig:   cfg,
-		Status:          status,
+		OrganizationID:         out.OrganizationID,
+		UserID:                 out.UserID,
+		BudgetConfig:           cfg,
+		Status:                 status,
 		ResolvedBudgetLimitUSD: out.ResolvedBudgetLimitUSD,
 		ResolvedBudgetType:     userResolvedTypeFromWire(out.ResolvedBudgetType),
 	}, nil
