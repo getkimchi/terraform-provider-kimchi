@@ -6,12 +6,14 @@ and budgets.
 A template is a saved recipe (size, tools, network rules). A workspace is the
 cloud machine that a developer works in. A secret is a value that Kimchi adds
 to requests to one host. An image registry stores container images. A budget
-is a monthly spend limit (per API key, user, team or organization).
+is a monthly spend limit (per API key, user, team or organization). The
+`kimchi_organizations` data source lists the organizations the API key can
+access.
 
 **Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
 `kimchi_secret`, `kimchi_image_registry`, `kimchi_api_key_budget`,
 `kimchi_user_budget`, `kimchi_team_budget` and `kimchi_organization_budget`
-are implemented. There is no data source and no list operation.
+are implemented, as is the `kimchi_organizations` data source.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.

@@ -15,6 +15,11 @@ const budgetTestAPIKeyID = "44444444-4444-4444-4444-444444444444"
 const budgetTestUserID = "terraform-test@example.com"
 const budgetTestTeamID = "55555555-5555-5555-5555-555555555555"
 
+// fakeAPIURL points at the fake API of the currently running budget test.
+// Each test assigns it right after starting its own fake server; tests in
+// this package run sequentially, so the shared variable is safe.
+var fakeAPIURL string
+
 // budgetConfig renders a budget resource configuration.
 func budgetConfig(limit string) string {
 	return testAccProviderConfig(fakeAPIURL) + fmt.Sprintf(`
@@ -26,6 +31,8 @@ resource "kimchi_api_key_budget" "test" {
 }
 
 func TestAccAPIKeyBudget_Lifecycle(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -60,6 +67,8 @@ func TestAccAPIKeyBudget_Lifecycle(t *testing.T) {
 }
 
 func TestAccUserBudget_Lifecycle(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	capped := testAccProviderConfig(fakeAPIURL) + fmt.Sprintf(`
 resource "kimchi_user_budget" "test" {
   user_id          = %q
@@ -108,6 +117,8 @@ resource "kimchi_user_budget" "test" {
 }
 
 func TestAccTeamBudget_Lifecycle(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	pooled := testAccProviderConfig(fakeAPIURL) + fmt.Sprintf(`
 resource "kimchi_team_budget" "test" {
   team_id          = %q
@@ -146,6 +157,8 @@ resource "kimchi_team_budget" "test" {
 }
 
 func TestAccOrganizationBudget_Lifecycle(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	pooled := testAccProviderConfig(fakeAPIURL) + `
 resource "kimchi_organization_budget" "test" {
   budget_type      = "pooled"
@@ -180,6 +193,8 @@ resource "kimchi_organization_budget" "test" {
 }
 
 func TestAccBudget_GoneExternally(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	same := budgetConfig("500.00")
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -205,6 +220,8 @@ func TestAccBudget_GoneExternally(t *testing.T) {
 }
 
 func TestAccBudget_ProviderBudgets(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	withProviders := testAccProviderConfig(fakeAPIURL) + fmt.Sprintf(`
 resource "kimchi_api_key_budget" "test" {
   api_key_id       = %q
@@ -238,6 +255,9 @@ resource "kimchi_api_key_budget" "test" {
 }
 
 func TestAccBudget_ValidationErrors(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
+
 	cases := []struct {
 		name   string
 		config string
@@ -326,6 +346,8 @@ resource "kimchi_team_budget" "test" {
 }
 
 func TestAccBudget_EchoAndIdempotency(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	// Non-canonical limit forms must apply cleanly against the fixed6
 	// echo and re-plan with no diff.
 	same := budgetConfig("500.50")
@@ -339,6 +361,8 @@ func TestAccBudget_EchoAndIdempotency(t *testing.T) {
 }
 
 func TestAccBudget_StatusRefreshNoSpuriousDiff(t *testing.T) {
+	fake := newFakeAPI(t, emptyOmitted)
+	fakeAPIURL = fake.server.URL
 	same := budgetConfig("500.00")
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -351,25 +375,4 @@ func TestAccBudget_StatusRefreshNoSpuriousDiff(t *testing.T) {
 			},
 		},
 	})
-}
-
-// fakeAPIURL is set by TestAccBudgetMain which creates the fake server.
-// This mirrors their existing pattern where the fake is started once for all
-// acceptance tests.
-var fakeAPIURL = "http://localhost:0" // overridden by TestAccBudgetMain
-
-func TestAccBudgetMain(t *testing.T) {
-	// Start the fake API once for all budget acceptance tests.
-	fake := newFakeAPI(t, emptyOmitted)
-	fakeAPIURL = fake.server.URL
-
-	t.Run("APIKeyBudget_Lifecycle", TestAccAPIKeyBudget_Lifecycle)
-	t.Run("UserBudget_Lifecycle", TestAccUserBudget_Lifecycle)
-	t.Run("TeamBudget_Lifecycle", TestAccTeamBudget_Lifecycle)
-	t.Run("OrganizationBudget_Lifecycle", TestAccOrganizationBudget_Lifecycle)
-	t.Run("GoneExternally", TestAccBudget_GoneExternally)
-	t.Run("ProviderBudgets", TestAccBudget_ProviderBudgets)
-	t.Run("ValidationErrors", TestAccBudget_ValidationErrors)
-	t.Run("EchoAndIdempotency", TestAccBudget_EchoAndIdempotency)
-	t.Run("StatusRefreshNoSpuriousDiff", TestAccBudget_StatusRefreshNoSpuriousDiff)
 }

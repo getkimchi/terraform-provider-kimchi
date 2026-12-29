@@ -473,12 +473,12 @@ func TestFlattenEchoNormalization(t *testing.T) {
 		}
 	})
 
-	t.Run("should adopt the trimmed remote when the value differs (drift)", func(t *testing.T) {
+	t.Run("should adopt the normalized remote when the value differs (drift)", func(t *testing.T) {
 		m := &budgetCommonModel{BudgetLimitUSD: types.StringValue("500.00")}
 		flattenBudgetCommon(m, kimchiapi.BudgetConfig{BudgetLimitUSD: "750.000000"},
 			kimchiapi.BudgetStatus{})
-		if m.BudgetLimitUSD.ValueString() != "750" {
-			t.Fatalf("expected trimmed remote adopted, got %s", m.BudgetLimitUSD.ValueString())
+		if m.BudgetLimitUSD.ValueString() != "750.00" {
+			t.Fatalf("expected normalized remote adopted, got %s", m.BudgetLimitUSD.ValueString())
 		}
 	})
 

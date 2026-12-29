@@ -99,10 +99,10 @@ func flattenBudgetCommon(m *budgetCommonModel, cfg kimchiapi.BudgetConfig, statu
 	// equal, adopt the trimmed remote on drift, keep null for zero-storage.
 	if m.BudgetLimitUSD.IsNull() {
 		if v, ok := new(big.Rat).SetString(cfg.BudgetLimitUSD); !ok || v.Sign() != 0 {
-			m.BudgetLimitUSD = stringOrNull(trimLimit(cfg.BudgetLimitUSD))
+			m.BudgetLimitUSD = stringOrNull(normalizeLimit(cfg.BudgetLimitUSD))
 		}
 	} else if !numericEqual(m.BudgetLimitUSD.ValueString(), cfg.BudgetLimitUSD) {
-		m.BudgetLimitUSD = stringOrNull(trimLimit(cfg.BudgetLimitUSD))
+		m.BudgetLimitUSD = stringOrNull(normalizeLimit(cfg.BudgetLimitUSD))
 	}
 
 	m.TotalSpendUSD = stringOrNull(status.TotalSpendUSD)
@@ -124,7 +124,7 @@ func flattenBudgetCommon(m *budgetCommonModel, cfg kimchiapi.BudgetConfig, statu
 			Provider:       stringOrNull(p.Provider),
 			ProviderID:     stringOrNull(p.ProviderID),
 			LimitType:      types.StringValue(string(p.LimitType)),
-			BudgetLimitUSD: stringOrNull(p.BudgetLimitUSD),
+			BudgetLimitUSD: providerLimitOrNull(p.BudgetLimitUSD),
 			UsageUSD:       stringOrNull(p.UsageUSD),
 			ProviderName:   stringOrNull(p.ProviderName),
 		}
@@ -141,6 +141,16 @@ func flattenBudgetCommon(m *budgetCommonModel, cfg kimchiapi.BudgetConfig, statu
 		merged = append(merged, entry)
 	}
 	m.ProviderBudgets = merged
+}
+
+// providerLimitOrNull treats a zero remote limit as no limit: unlimited and
+// disabled provider entries carry no budget_limit_usd, but the API echoes
+// them as "0.000000".
+func providerLimitOrNull(s string) types.String {
+	if v, ok := new(big.Rat).SetString(s); ok && v.Sign() == 0 {
+		return types.StringNull()
+	}
+	return stringOrNull(s)
 }
 
 // numericEqual compares two decimal strings numerically ("500.00" equals
@@ -160,6 +170,17 @@ func trimLimit(s string) string {
 		return s
 	}
 	return strings.TrimRight(strings.TrimRight(s, "0"), ".")
+}
+
+// normalizeLimit renders the fixed6 echo as a canonical 2-decimal string
+// ("750.000000" -> "750.00"). Used when no configured representation exists
+// to preserve (e.g. import) and on drift, so the state always carries a
+// canonical 2-decimal limit.
+func normalizeLimit(s string) string {
+	if r, ok := new(big.Rat).SetString(s); ok {
+		return r.FloatString(2)
+	}
+	return trimLimit(s)
 }
 
 // sameFakeProviderEntry reports whether two entries identify the same provider.
@@ -307,6 +328,7 @@ func (r *apiKeyBudgetResource) Read(ctx context.Context, req resource.ReadReques
 
 	flattenBudgetCommon(&state.budgetCommonModel, result.BudgetConfig, result.Status)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "api_key_id", apiKeyID)
 }
 
 func (r *apiKeyBudgetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -329,6 +351,7 @@ func (r *apiKeyBudgetResource) Update(ctx context.Context, req resource.UpdateRe
 	plan.ID = types.StringValue(apiKeyID)
 	plan.OrganizationID = types.StringValue(orgID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "api_key_id", apiKeyID)
 }
 
 func (r *apiKeyBudgetResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -431,6 +454,7 @@ func (r *userBudgetResource) ConfigValidators(_ context.Context) []resource.Conf
 	return []resource.ConfigValidator{
 		userZeroLimitValidator{},
 		userLimitForbidValidator{},
+		userLimitRequireValidator{},
 		providerDuplicatesValidator{},
 	}
 }
@@ -476,6 +500,7 @@ func (r *userBudgetResource) Read(ctx context.Context, req resource.ReadRequest,
 	state.ResolvedBudgetLimitUSD = stringOrNull(result.ResolvedBudgetLimitUSD)
 	state.ResolvedBudgetType = stringOrNull(result.ResolvedBudgetType)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "user_id", userID)
 }
 
 func (r *userBudgetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -503,6 +528,7 @@ func (r *userBudgetResource) Update(ctx context.Context, req resource.UpdateRequ
 	plan.ID = types.StringValue(userID)
 	plan.OrganizationID = types.StringValue(orgID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "user_id", userID)
 }
 
 func (r *userBudgetResource) upsert(ctx context.Context, req *resource.CreateRequest, resp *resource.CreateResponse) {
@@ -683,6 +709,7 @@ func (r *teamBudgetResource) Read(ctx context.Context, req resource.ReadRequest,
 		state.BudgetType = stringOrNull(string(result.BudgetType))
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "team_id", teamID)
 }
 
 func (r *teamBudgetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -708,6 +735,7 @@ func (r *teamBudgetResource) Update(ctx context.Context, req resource.UpdateRequ
 	plan.OrganizationID = types.StringValue(orgID)
 	plan.BudgetType = stringOrNull(string(result.BudgetType))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "team_id", teamID)
 }
 
 func (r *teamBudgetResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -850,6 +878,7 @@ func (r *organizationBudgetResource) Read(ctx context.Context, req resource.Read
 
 	flattenBudgetCommon(&state.budgetCommonModel, result.BudgetConfig, result.Status)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "budget_type", state.BudgetType.ValueString())
 }
 
 func (r *organizationBudgetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -874,6 +903,7 @@ func (r *organizationBudgetResource) Update(ctx context.Context, req resource.Up
 	plan.OrganizationID = types.StringValue(orgID)
 	plan.BudgetType = stringOrNull(string(result.BudgetType))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	budgetSetIdentity(ctx, resp.Diagnostics, resp.Identity, orgID, "budget_type", plan.BudgetType.ValueString())
 }
 
 func (r *organizationBudgetResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -1148,6 +1178,38 @@ func (userZeroLimitValidator) ValidateResource(ctx context.Context, req resource
 // "unlimited" or "inherit": the API ignores and stores zero, causing an
 // inconsistent apply.
 type userLimitForbidValidator struct{}
+
+type userLimitRequireValidator struct{}
+
+func (userLimitRequireValidator) Description(_ context.Context) string {
+	return "budget_limit_usd is required when limit_type is \"capped\""
+}
+
+func (userLimitRequireValidator) MarkdownDescription(ctx context.Context) string {
+	return userLimitRequireValidator{}.Description(ctx)
+}
+
+func (userLimitRequireValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var limit, limitType types.String
+	if diags := req.Config.GetAttribute(ctx, path.Root("budget_limit_usd"), &limit); diags.HasError() {
+		return
+	}
+	if diags := req.Config.GetAttribute(ctx, path.Root("limit_type"), &limitType); diags.HasError() {
+		return
+	}
+	if limitType.IsUnknown() {
+		return
+	}
+	lt := limitType.ValueString()
+	if limitType.IsNull() {
+		lt = "capped"
+	}
+	if lt != "capped" || !limit.IsNull() {
+		return
+	}
+	resp.Diagnostics.AddError("Missing budget_limit_usd",
+		"budget_limit_usd is required when limit_type is capped")
+}
 
 func (userLimitForbidValidator) Description(_ context.Context) string {
 	return "budget_limit_usd must not be set when limit_type is \"unlimited\" or \"inherit\""

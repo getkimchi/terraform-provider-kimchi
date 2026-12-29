@@ -90,6 +90,22 @@ type Organization struct {
 	Name string `json:"name"`
 }
 
+// ListOrganizations returns the organizations accessible with the
+// configured API key. The result is ordered by ID.
+func (c *Client) ListOrganizations(ctx context.Context) ([]Organization, error) {
+	var payload struct {
+		Organizations []Organization `json:"organizations"`
+	}
+	if err := c.getJSON(ctx, c.baseURL+"/v1/organizations", &payload); err != nil {
+		return nil, err
+	}
+
+	sorted := make([]Organization, len(payload.Organizations))
+	copy(sorted, payload.Organizations)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
+	return sorted, nil
+}
+
 // ResolveOrganization returns configured when non-empty. Otherwise it asks the
 // API which organizations the key can see and requires exactly one answer.
 func (c *Client) ResolveOrganization(ctx context.Context, configured string) (string, error) {

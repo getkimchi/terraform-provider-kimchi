@@ -130,33 +130,26 @@ type wireBudgetFields struct {
 }
 
 type wireAPIKeyBudget struct {
-	OrganizationID string `json:"organizationId"`
-	APIKeyID       string `json:"apiKeyId"`
+	APIKeyID string `json:"apiKeyId"`
 	wireBudgetFields
 }
 
 type wireUserBudget struct {
-	OrganizationID string `json:"organizationId"`
-	UserID         string `json:"userId"`
-	BudgetLimitUSD string `json:"budgetLimitUsd"`
-	LimitType      string `json:"limitType,omitempty"`
+	UserID    string `json:"userId"`
+	LimitType string `json:"limitType,omitempty"`
 	wireBudgetFields
 	ResolvedBudgetLimitUSD string `json:"resolvedBudgetLimitUsd,omitempty"`
 	ResolvedBudgetType     string `json:"resolvedBudgetType,omitempty"`
 }
 
 type wireTeamBudget struct {
-	OrganizationID string `json:"organizationId"`
-	TeamID         string `json:"teamId"`
-	BudgetLimitUSD string `json:"budgetLimitUsd"`
-	BudgetType     string `json:"budgetType,omitempty"`
+	TeamID     string `json:"teamId"`
+	BudgetType string `json:"budgetType,omitempty"`
 	wireBudgetFields
 }
 
 type wireOrganizationBudget struct {
-	OrganizationID string `json:"organizationId"`
-	BudgetLimitUSD string `json:"budgetLimitUsd"`
-	BudgetType     string `json:"budgetType,omitempty"`
+	BudgetType string `json:"budgetType,omitempty"`
 	wireBudgetFields
 }
 

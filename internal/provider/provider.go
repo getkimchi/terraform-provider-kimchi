@@ -128,6 +128,7 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	}
 
 	resp.ResourceData = &providerData{client: client, organizationID: organizationID}
+	resp.DataSourceData = &providerData{client: client, organizationID: organizationID}
 }
 
 func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
@@ -144,7 +145,9 @@ func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 }
 
 func (p *kimchiProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return nil
+	return []func() datasource.DataSource{
+		NewOrganizationsDataSource,
+	}
 }
 
 func configOrEnv(value types.String, env string) (string, bool) {
