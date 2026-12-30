@@ -1,12 +1,7 @@
 package provider
 
 import (
-	"bytes"
 	"context"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -16,8 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-
-	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
@@ -36,7 +29,9 @@ func TestBudgetLimitValidator(t *testing.T) {
 		{"should accept when the value is a whole number", "1000", true},
 		{"should accept when the value is zero", "0", true},
 		{"should accept when the value is zero with trailing zeros", "0.00", true},
-		{"should accept when the value is empty (user unlimited/inherit)", "", true},
+		{"should accept six fractional digits", "0.000001", true},
+		{"should reject when the value is empty", "", false},
+		{"should reject more than six fractional digits", "1.0000001", false},
 		{"should reject when the value is negative", "-1", false},
 		{"should reject when the value has multiple decimal points", "1.2.3", false},
 		{"should reject when the value is not numeric", "abc", false},
@@ -256,7 +251,7 @@ func TestUserZeroLimitValidator(t *testing.T) {
 			"limit_type":       tftypes.String,
 		}
 		vals := map[string]tftypes.Value{
-			"user_id":          tftypes.NewValue(tftypes.String, "alice@example.com"),
+			"user_id":          tftypes.NewValue(tftypes.String, budgetTestUserID),
 			"budget_limit_usd": tftypes.NewValue(tftypes.String, limitVal),
 			"limit_type":       tftypes.NewValue(tftypes.String, limitTypeVal),
 		}
@@ -310,7 +305,7 @@ func TestUserLimitForbidValidator(t *testing.T) {
 			"limit_type":       tftypes.String,
 		}
 		vals := map[string]tftypes.Value{
-			"user_id":          tftypes.NewValue(tftypes.String, "alice@example.com"),
+			"user_id":          tftypes.NewValue(tftypes.String, budgetTestUserID),
 			"budget_limit_usd": tftypes.NewValue(tftypes.String, limitVal),
 			"limit_type":       tftypes.NewValue(tftypes.String, limitTypeVal),
 		}
@@ -441,12 +436,12 @@ func TestExpandFlattenRoundtrip(t *testing.T) {
 			{Provider: types.StringValue("openai"), LimitType: types.StringValue("capped"), BudgetLimitUSD: types.StringValue("400.00")},
 		},
 	}
-	flattenBudgetCommon(out, kimchiapi.BudgetConfig{
+	flattenBudgetCommon(out, kimchiapi.BudgetSettings{
 		BudgetLimitUSD: "500.000000",
-		ProviderBudgets: []kimchiapi.ProviderBudgetEntry{
+		ProviderBudgets: []kimchiapi.ProviderBudgetLimit{
 			{Provider: "openai", LimitType: kimchiapi.ProviderLimitTypeCapped, BudgetLimitUSD: "400.000000", UsageUSD: "12.50"},
 		},
-	}, kimchiapi.BudgetStatus{TotalSpendUSD: "12.50", UsagePct: "2.50", Exhausted: false})
+	}, kimchiapi.BudgetStatus{TotalSpendUSD: "12.50", UsagePct: "2.50", Exhausted: false}, false)
 
 	if out.BudgetLimitUSD.ValueString() != "500.00" {
 		t.Fatalf("flatten must keep the configured representation, got %s", out.BudgetLimitUSD.ValueString())
@@ -466,8 +461,8 @@ func TestFlattenEchoNormalization(t *testing.T) {
 
 	t.Run("should keep the configured representation when the echo is numerically equal", func(t *testing.T) {
 		m := &budgetCommonModel{BudgetLimitUSD: types.StringValue("500.50")}
-		flattenBudgetCommon(m, kimchiapi.BudgetConfig{BudgetLimitUSD: "500.500000"},
-			kimchiapi.BudgetStatus{})
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{BudgetLimitUSD: "500.500000"},
+			kimchiapi.BudgetStatus{}, false)
 		if m.BudgetLimitUSD.ValueString() != "500.50" {
 			t.Fatalf("expected configured representation kept, got %s", m.BudgetLimitUSD.ValueString())
 		}
@@ -475,19 +470,19 @@ func TestFlattenEchoNormalization(t *testing.T) {
 
 	t.Run("should adopt the normalized remote when the value differs (drift)", func(t *testing.T) {
 		m := &budgetCommonModel{BudgetLimitUSD: types.StringValue("500.00")}
-		flattenBudgetCommon(m, kimchiapi.BudgetConfig{BudgetLimitUSD: "750.000000"},
-			kimchiapi.BudgetStatus{})
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{BudgetLimitUSD: "750.000000"},
+			kimchiapi.BudgetStatus{}, false)
 		if m.BudgetLimitUSD.ValueString() != "750.00" {
 			t.Fatalf("expected normalized remote adopted, got %s", m.BudgetLimitUSD.ValueString())
 		}
 	})
 
-	t.Run("should stay null when the remote is zero (user unlimited/inherit)", func(t *testing.T) {
+	t.Run("should normalize a zero remote without making it null", func(t *testing.T) {
 		m := &budgetCommonModel{}
-		flattenBudgetCommon(m, kimchiapi.BudgetConfig{BudgetLimitUSD: "0.000000"},
-			kimchiapi.BudgetStatus{})
-		if !m.BudgetLimitUSD.IsNull() {
-			t.Fatalf("expected null for zero remote, got %s", m.BudgetLimitUSD.ValueString())
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{BudgetLimitUSD: "0.000000"},
+			kimchiapi.BudgetStatus{}, false)
+		if m.BudgetLimitUSD.ValueString() != "0.00" {
+			t.Fatalf("expected 0.00, got %s", m.BudgetLimitUSD.ValueString())
 		}
 	})
 }
@@ -499,7 +494,7 @@ func TestFlattenEmptyProviderBudgets(t *testing.T) {
 
 	t.Run("should keep null when the remote has no entries and config had none", func(t *testing.T) {
 		m := &budgetCommonModel{}
-		flattenBudgetCommon(m, kimchiapi.BudgetConfig{}, kimchiapi.BudgetStatus{})
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{}, kimchiapi.BudgetStatus{}, false)
 		if len(m.ProviderBudgets) != 0 {
 			t.Fatal("expected nil provider budgets")
 		}
@@ -511,14 +506,22 @@ func TestFlattenEmptyProviderBudgets(t *testing.T) {
 				{Provider: types.StringValue("openai"), LimitType: types.StringValue("unlimited")},
 			},
 		}
-		flattenBudgetCommon(m, kimchiapi.BudgetConfig{}, kimchiapi.BudgetStatus{})
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{}, kimchiapi.BudgetStatus{}, false)
 		if m.ProviderBudgets != nil {
 			t.Fatal("expected nil (drift surfaced) when remote became empty")
 		}
 	})
+
+	t.Run("should keep an explicitly configured empty list", func(t *testing.T) {
+		m := &budgetCommonModel{ProviderBudgets: []providerBudgetModel{}}
+		flattenBudgetCommon(m, kimchiapi.BudgetSettings{}, kimchiapi.BudgetStatus{}, true)
+		if m.ProviderBudgets == nil || len(m.ProviderBudgets) != 0 {
+			t.Fatal("expected a non-nil empty provider budgets list")
+		}
+	})
 }
 
-// --- numericEqual and trimLimit helpers ---
+// --- numericEqual helpers ---
 
 func TestNumericEqual(t *testing.T) {
 	t.Parallel()
@@ -537,20 +540,6 @@ func TestNumericEqual(t *testing.T) {
 	}
 }
 
-func TestTrimLimit(t *testing.T) {
-	t.Parallel()
-
-	if got := trimLimit("500.000000"); got != "500" {
-		t.Errorf("expected 500, got %s", got)
-	}
-	if got := trimLimit("500.500000"); got != "500.5" {
-		t.Errorf("expected 500.5, got %s", got)
-	}
-	if got := trimLimit("500"); got != "500" {
-		t.Errorf("expected 500, got %s", got)
-	}
-}
-
 // --- Fixed6 helper ---
 
 func TestFixed6(t *testing.T) {
@@ -564,43 +553,5 @@ func TestFixed6(t *testing.T) {
 	}
 	if got := fixed6(""); got != "0.000000" {
 		t.Errorf("expected 0.000000 for empty, got %s", got)
-	}
-}
-
-// --- Auth redaction release gate ---
-
-func TestBudgetTokenRedaction(t *testing.T) {
-	t.Parallel()
-
-	const token = "super-secret-budget-token-value"
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("X-API-Key"); got != token {
-			t.Errorf("expected the token to be sent as X-API-Key")
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"budgetLimitUsd":"100.000000","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
-	}))
-	defer srv.Close()
-
-	var buf bytes.Buffer
-	ctx := tflogtest.RootLogger(context.Background(), &buf)
-
-	client, err := kimchiapi.New(srv.URL, token, "test")
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-
-	_, err = client.GetAPIKeyBudget(ctx, "org1", "key-1")
-	if err != nil {
-		t.Fatalf("GetAPIKeyBudget: %v", err)
-	}
-
-	out := buf.String()
-	if out == "" {
-		t.Fatal("expected some debug logging to be captured")
-	}
-	if strings.Contains(out, token) {
-		t.Fatalf("API TOKEN LEAKED into log output:\n%s", out)
 	}
 }

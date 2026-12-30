@@ -24,13 +24,13 @@ var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServe
 	"kimchi": providerserver.NewProtocol6WithError(New("test")()),
 }
 
-// liveTestCredentials are captured from the environment before TestMain
-// unsets the provider env vars. Live acceptance tests (TestAccLiveBudget*)
-// use them; when they are empty those tests skip.
+// Live-test settings are captured before TestMain unsets provider variables.
 var (
+	liveTestsEnabled   = os.Getenv("KIMCHI_LIVE_TESTS") == "1"
 	liveAPIKey         = os.Getenv("KIMCHI_API_KEY")
 	liveAPIURL         = os.Getenv("KIMCHI_API_URL")
-	liveOrganizationID = os.Getenv("KIMCHI_ORGANIZATION_ID")
+	liveOrganizationID = os.Getenv("KIMCHI_LIVE_ORGANIZATION_ID")
+	liveAPIKeyID       = os.Getenv("KIMCHI_LIVE_API_KEY_ID")
 )
 
 func TestMain(m *testing.M) {

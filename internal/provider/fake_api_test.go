@@ -95,27 +95,29 @@ type fakeAPI struct {
 	t      *testing.T
 	server *httptest.Server
 
-	mu                       sync.Mutex
-	templates                map[string]*fakeTemplate
-	workspaces               map[string]*fakeWorkspace
-	secrets                  map[string]*fakeSecret
-	imageRegistries          map[string]*fakeImageRegistry
-	budgets                  map[string]*fakeBudget
-	secretOptions            fakeSecretOptions
-	imageRegistryOptions     fakeImageRegistryOptions
-	workspaceOptions         fakeWorkspaceOptions
-	workspaceSettings        *fakeWorkspaceSettings
-	workspaceSettingsOptions fakeWorkspaceSettingsOptions
-	members                  map[string]*fakeMemberOrganization
-	memberOptions            fakeMemberOptions
-	requests                 []fakeRecordedRequest
-	nextID                   int
-	nextWorkspaceID          int
-	nextSecretID             int
-	nextImageRegistryID      int
-	mode                     emptyMode
-	orgs                     []kimchiapi.Organization
-	apiKey                   string
+	mu                        sync.Mutex
+	templates                 map[string]*fakeTemplate
+	workspaces                map[string]*fakeWorkspace
+	secrets                   map[string]*fakeSecret
+	imageRegistries           map[string]*fakeImageRegistry
+	budgets                   map[string]*fakeBudget
+	budgetConnectedProviders  map[string]bool
+	budgetRegisteredProviders map[string]fakeRegisteredProvider
+	secretOptions             fakeSecretOptions
+	imageRegistryOptions      fakeImageRegistryOptions
+	workspaceOptions          fakeWorkspaceOptions
+	workspaceSettings         *fakeWorkspaceSettings
+	workspaceSettingsOptions  fakeWorkspaceSettingsOptions
+	members                   map[string]*fakeMemberOrganization
+	memberOptions             fakeMemberOptions
+	requests                  []fakeRecordedRequest
+	nextID                    int
+	nextWorkspaceID           int
+	nextSecretID              int
+	nextImageRegistryID       int
+	mode                      emptyMode
+	orgs                      []kimchiapi.Organization
+	apiKey                    string
 
 	listCalled           bool
 	failGetCount         int
@@ -151,6 +153,10 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 			patchRefusals:        map[string][]fakeWorkspacePatchRefusal{},
 			patchRefusalPending:  map[string]bool{},
 			betweenPatchAttempts: map[string]func(*fakeWorkspace){},
+		},
+		budgetConnectedProviders: map[string]bool{"openai": true, "anthropic": true},
+		budgetRegisteredProviders: map[string]fakeRegisteredProvider{
+			fakeRegisteredProviderID: {organizationID: "org1", name: "Registered provider"},
 		},
 		mode:   mode,
 		orgs:   []kimchiapi.Organization{{ID: "org1", Name: "Org One"}},

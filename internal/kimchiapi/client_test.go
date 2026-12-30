@@ -33,12 +33,13 @@ func TestResolveOrganization(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		payload      string
-		wantID       string
-		wantErr      []string
-		wantExactErr string
-		wantCall     bool
+		name             string
+		payload          string
+		wantID           string
+		wantErr          []string
+		wantExactErr     string
+		wantSelectionErr bool
+		wantCall         bool
 	}{
 		{
 			name:     "configured skips lookup",
@@ -53,16 +54,18 @@ func TestResolveOrganization(t *testing.T) {
 			wantCall: true,
 		},
 		{
-			name:     "no organizations",
-			payload:  `{"organizations":[]}`,
-			wantErr:  []string{"not associated with any organization", "organization_id"},
-			wantCall: true,
+			name:             "no organizations",
+			payload:          `{"organizations":[]}`,
+			wantErr:          []string{"not associated with any organization", "organization_id"},
+			wantSelectionErr: true,
+			wantCall:         true,
 		},
 		{
-			name:     "multiple organizations",
-			payload:  `{"organizations":[{"id":"org-1","name":"One"},{"id":"org-2","name":"Two"}]}`,
-			wantErr:  []string{"One (id org-1)", "Two (id org-2)", "organization_id"},
-			wantCall: true,
+			name:             "multiple organizations",
+			payload:          `{"organizations":[{"id":"org-1","name":"One"},{"id":"org-2","name":"Two"}]}`,
+			wantErr:          []string{"One (id org-1)", "Two (id org-2)", "organization_id"},
+			wantSelectionErr: true,
+			wantCall:         true,
 		},
 		{
 			name: "eleven organizations are sorted and capped",
@@ -126,6 +129,10 @@ func TestResolveOrganization(t *testing.T) {
 					if !strings.Contains(err.Error(), part) {
 						t.Errorf("error %q does not contain %q", err, part)
 					}
+				}
+				var selectionErr *OrganizationSelectionError
+				if tc.wantSelectionErr && !errors.As(err, &selectionErr) {
+					t.Errorf("error %v is not an *OrganizationSelectionError", err)
 				}
 			} else if err != nil {
 				t.Fatalf("unexpected error: %v", err)

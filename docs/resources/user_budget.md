@@ -17,7 +17,7 @@ Manages the spend budget of one user.
 
 ### Required
 
-- `user_id` (String) ID of the user whose spend this budget limits. Changing it forces replacement.
+- `user_id` (String) Lower-case user UUID (not an email address) whose spend this budget limits. Changing it forces replacement.
 
 ### Optional
 
@@ -25,7 +25,6 @@ Manages the spend budget of one user.
 - `limit_type` (String) How the overall limit of this user is determined: "capped", "unlimited" or "inherit".
 - `organization_id` (String) Organization ID. Defaults to the provider-resolved organization. Changing it forces replacement.
 - `provider_budgets` (Attributes List) Optional per-provider limits enforced in addition to the total budget. (see [below for nested schema](#nestedatt--provider_budgets))
-- `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
 
@@ -45,22 +44,11 @@ Required:
 
 Optional:
 
-- `budget_limit_usd` (String) Per-provider cap in USD; required when limit_type is "capped".
+- `budget_limit_usd` (String) Per-provider cap in USD; required and greater than 0 when limit_type is "capped".
 - `provider` (String) Canonical provider slug (e.g. "openai"). Set either this or provider_id.
-- `provider_id` (String) Registered-provider UUID. Set either this or provider.
+- `provider_id` (String) Lower-case registered-provider UUID. Set either this or provider.
 
 Read-Only:
 
 - `provider_name` (String) Name of the registered provider referenced by provider_id.
 - `usage_usd` (String) Cumulative monthly spend for this provider.
-
-
-<a id="nestedblock--timeouts"></a>
-### Nested Schema for `timeouts`
-
-Optional:
-
-- `create` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
-- `delete` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Setting a timeout for a Delete operation is only applicable if changes are saved into state before the destroy operation occurs.
-- `read` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Read operations occur during any refresh or planning operation when refresh is enabled.
-- `update` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).

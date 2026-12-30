@@ -1,45 +1,51 @@
 package provider
 
 import (
+	"context"
+	"crypto/rand"
 	"fmt"
-	"os"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+
+	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
 
-// Live budget acceptance tests. They run only when TF_ACC is set and the
-// real credentials were present in the environment at test start (they are
-// captured before TestMain unsets the provider env vars). They talk to the
-// real Kimchi API and mutate budgets in the test organization.
+// Live budget tests require an explicit opt-in, credentials, and an
+// explicitly selected organization. No budget is overwritten to run a test.
+func liveBudgetGate(enabled bool, apiKey, organizationID string) (string, error) {
+	if !enabled {
+		return "set KIMCHI_LIVE_TESTS=1 to run live budget tests", nil
+	}
+	if apiKey == "" {
+		return "", fmt.Errorf("KIMCHI_LIVE_TESTS=1 requires KIMCHI_API_KEY")
+	}
+	if organizationID == "" {
+		return "", fmt.Errorf("KIMCHI_LIVE_TESTS=1 requires KIMCHI_LIVE_ORGANIZATION_ID")
+	}
+	return "", nil
+}
 
-const (
-	liveTestOrgID     = "c3f4dbff-7c59-4144-a9b4-3b8910a917f2"
-	liveTestAPIKeyID  = "c011985d-5205-4149-99f9-08cae13af7dc"
-	liveTestTeamID    = "00000000-0000-0000-0000-000000000001"
-	liveDefaultAPIURL = "https://api.kimchi.dev"
-)
-
-// liveBudgetPreCheck gates live tests behind TF_ACC and captured
-// credentials. Without them the tests skip, so CI never hits the real API.
 func liveBudgetPreCheck(t *testing.T) {
 	t.Helper()
+	skipReason, err := liveBudgetGate(liveTestsEnabled, liveAPIKey, liveOrganizationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skipReason != "" {
+		t.Skip(skipReason)
+	}
 	if testing.Short() {
 		t.Skip("live tests are skipped in -short mode")
-	}
-	if liveAPIKey == "" {
-		t.Skip("KIMCHI_API_KEY not set at test start; skipping live budget tests")
 	}
 }
 
 func testAccLiveBudgetProviderConfig() string {
 	apiURL := liveAPIURL
 	if apiURL == "" {
-		apiURL = liveDefaultAPIURL
-	}
-	orgID := liveOrganizationID
-	if orgID == "" {
-		orgID = liveTestOrgID
+		apiURL = defaultAPIURL
 	}
 	return testAccTerraformBlock() + fmt.Sprintf(`
 provider "kimchi" {
@@ -47,13 +53,85 @@ provider "kimchi" {
   api_key         = %q
   organization_id = %q
 }
-`, apiURL, liveAPIKey, orgID)
+`, apiURL, liveAPIKey, liveOrganizationID)
 }
 
-// TestAccLiveBudgetOrganization exercises the full kimchi_organization_budget
-// lifecycle against the live API: create, update, destroy.
+func newLiveBudgetClient(t *testing.T) *kimchiapi.Client {
+	t.Helper()
+	apiURL := liveAPIURL
+	if apiURL == "" {
+		apiURL = defaultAPIURL
+	}
+	client, err := kimchiapi.New(apiURL, liveAPIKey, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+func requireLiveBudgetAbsent(t *testing.T, description string, get func(context.Context, *kimchiapi.Client) error) {
+	t.Helper()
+	err := get(context.Background(), newLiveBudgetClient(t))
+	if err == nil {
+		t.Fatalf("refusing to change the %s budget because it already exists; choose an organization without that budget or remove it first", description)
+	}
+	if apiErrorStatus(err) != http.StatusNotFound {
+		t.Fatalf("cannot verify that the %s budget is absent: %v", description, err)
+	}
+}
+
+func newRandomUUID(t *testing.T) string {
+	t.Helper()
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		t.Fatal(err)
+	}
+	value[6] = value[6]&0x0f | 0x40
+	value[8] = value[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", value[0:4], value[4:6], value[6:8], value[8:10], value[10:16])
+}
+
+func TestLiveBudgetGate(t *testing.T) {
+	t.Parallel()
+	if reason, err := liveBudgetGate(false, "configured-key", "configured-org"); err != nil || reason == "" {
+		t.Fatalf("disabled gate: reason = %q, error = %v", reason, err)
+	}
+	for _, test := range []struct {
+		name string
+		key  string
+		org  string
+		want string
+	}{
+		{name: "missing key", org: "org", want: "KIMCHI_API_KEY"},
+		{name: "missing live organization", key: "key", want: "KIMCHI_LIVE_ORGANIZATION_ID"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reason, err := liveBudgetGate(true, test.key, test.org)
+			if reason != "" || err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("reason = %q, error = %v", reason, err)
+			}
+		})
+	}
+	if reason, err := liveBudgetGate(true, "key", "org"); err != nil || reason != "" {
+		t.Fatalf("enabled gate: reason = %q, error = %v", reason, err)
+	}
+}
+
+func TestRandomLiveUUID(t *testing.T) {
+	t.Parallel()
+	first := newRandomUUID(t)
+	second := newRandomUUID(t)
+	if first == second || !budgetUUIDPattern.MatchString(first) || !budgetUUIDPattern.MatchString(second) {
+		t.Fatalf("UUIDs = %q and %q", first, second)
+	}
+}
+
 func TestAccLiveBudgetOrganization(t *testing.T) {
 	liveBudgetPreCheck(t)
+	requireLiveBudgetAbsent(t, "pooled organization", func(ctx context.Context, client *kimchiapi.Client) error {
+		_, err := client.GetOrganizationBudget(ctx, liveOrganizationID, kimchiapi.BudgetTypePooled)
+		return err
+	})
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { liveBudgetPreCheck(t) },
@@ -74,7 +152,6 @@ resource "kimchi_organization_budget" "test" {
 				),
 			},
 			{
-				// In-place update.
 				Config: testAccLiveBudgetProviderConfig() + `
 resource "kimchi_organization_budget" "test" {
   budget_type      = "pooled"
@@ -86,13 +163,14 @@ resource "kimchi_organization_budget" "test" {
 	})
 }
 
-// TestAccLiveBudgetUser exercises the full kimchi_user_budget lifecycle
-// against the live API. User IDs are opaque strings, so a test-scoped ID
-// is used.
 func TestAccLiveBudgetUser(t *testing.T) {
 	liveBudgetPreCheck(t)
+	testUserID := newRandomUUID(t)
+	requireLiveBudgetAbsent(t, "test user", func(ctx context.Context, client *kimchiapi.Client) error {
+		_, err := client.GetUserBudget(ctx, liveOrganizationID, testUserID)
+		return err
+	})
 
-	testUserID := fmt.Sprintf("tf-live-test-%d@kimchi.dev", os.Getpid())
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { liveBudgetPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -111,7 +189,6 @@ resource "kimchi_user_budget" "test" {
 				),
 			},
 			{
-				// Switch to inherit.
 				Config: testAccLiveBudgetProviderConfig() + fmt.Sprintf(`
 resource "kimchi_user_budget" "test" {
   user_id    = %q
@@ -120,7 +197,6 @@ resource "kimchi_user_budget" "test" {
 				Check: resource.TestCheckResourceAttr("kimchi_user_budget.test", "limit_type", "inherit"),
 			},
 			{
-				// Back to capped with a different limit.
 				Config: testAccLiveBudgetProviderConfig() + fmt.Sprintf(`
 resource "kimchi_user_budget" "test" {
   user_id          = %q
@@ -133,7 +209,6 @@ resource "kimchi_user_budget" "test" {
 				),
 			},
 			{
-				// Switch to unlimited.
 				Config: testAccLiveBudgetProviderConfig() + fmt.Sprintf(`
 resource "kimchi_user_budget" "test" {
   user_id    = %q
@@ -145,11 +220,13 @@ resource "kimchi_user_budget" "test" {
 	})
 }
 
-// TestAccLiveBudgetTeam exercises the full kimchi_team_budget lifecycle
-// against the live API. Team IDs are UUIDs; a zero-UUID is used as a
-// test-scoped team.
 func TestAccLiveBudgetTeam(t *testing.T) {
 	liveBudgetPreCheck(t)
+	testTeamID := newRandomUUID(t)
+	requireLiveBudgetAbsent(t, "test team", func(ctx context.Context, client *kimchiapi.Client) error {
+		_, err := client.GetTeamBudget(ctx, liveOrganizationID, testTeamID)
+		return err
+	})
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { liveBudgetPreCheck(t) },
@@ -161,32 +238,38 @@ resource "kimchi_team_budget" "test" {
   team_id          = %q
   budget_type      = "pooled"
   budget_limit_usd = "200.00"
-}`, liveTestTeamID),
+}`, testTeamID),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("kimchi_team_budget.test", "team_id", liveTestTeamID),
+					resource.TestCheckResourceAttr("kimchi_team_budget.test", "team_id", testTeamID),
 					resource.TestCheckResourceAttr("kimchi_team_budget.test", "budget_type", "pooled"),
 					resource.TestCheckResourceAttr("kimchi_team_budget.test", "budget_limit_usd", "200.00"),
 				),
 			},
 			{
-				// Switch tracking mode.
 				Config: testAccLiveBudgetProviderConfig() + fmt.Sprintf(`
 resource "kimchi_team_budget" "test" {
   team_id          = %q
   budget_type      = "per_user"
   budget_limit_usd = "100.00"
-}`, liveTestTeamID),
+}`, testTeamID),
 				Check: resource.TestCheckResourceAttr("kimchi_team_budget.test", "budget_type", "per_user"),
 			},
 		},
 	})
 }
 
-// TestAccLiveBudgetAPIKey exercises the kimchi_api_key_budget lifecycle
-// against the live API. It uses the dedicated test API key in the test
-// organization (the API rejects budgets for non-existent keys).
 func TestAccLiveBudgetAPIKey(t *testing.T) {
 	liveBudgetPreCheck(t)
+	if liveAPIKeyID == "" {
+		t.Skip("KIMCHI_LIVE_API_KEY_ID is not set; skipping only the API key budget live test")
+	}
+	if err := validateLowerUUID("KIMCHI_LIVE_API_KEY_ID", liveAPIKeyID); err != nil {
+		t.Fatal(err)
+	}
+	requireLiveBudgetAbsent(t, "test API key", func(ctx context.Context, client *kimchiapi.Client) error {
+		_, err := client.GetAPIKeyBudget(ctx, liveOrganizationID, liveAPIKeyID)
+		return err
+	})
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { liveBudgetPreCheck(t) },
@@ -197,9 +280,9 @@ func TestAccLiveBudgetAPIKey(t *testing.T) {
 resource "kimchi_api_key_budget" "test" {
   api_key_id       = %q
   budget_limit_usd = "100.00"
-}`, liveTestAPIKeyID),
+}`, liveAPIKeyID),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("kimchi_api_key_budget.test", "api_key_id", liveTestAPIKeyID),
+					resource.TestCheckResourceAttr("kimchi_api_key_budget.test", "api_key_id", liveAPIKeyID),
 					resource.TestCheckResourceAttr("kimchi_api_key_budget.test", "budget_limit_usd", "100.00"),
 				),
 			},
@@ -208,7 +291,7 @@ resource "kimchi_api_key_budget" "test" {
 resource "kimchi_api_key_budget" "test" {
   api_key_id       = %q
   budget_limit_usd = "150.00"
-}`, liveTestAPIKeyID),
+}`, liveAPIKeyID),
 				Check: resource.TestCheckResourceAttr("kimchi_api_key_budget.test", "budget_limit_usd", "150.00"),
 			},
 		},

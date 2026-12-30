@@ -7,7 +7,7 @@ TF_ACC_TERRAFORM_PATH ?= $(shell \
 		printf '%s\n' "$(HOME)/.local/bin/terraform"; \
 	fi)
 
-.PHONY: build test testacc lint generate
+.PHONY: build test testacc lint generate docs
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o $(BINARY) .
@@ -40,3 +40,5 @@ lint:
 generate:
 	go generate ./...
 
+docs:
+	go generate .

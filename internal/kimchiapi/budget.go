@@ -1,21 +1,13 @@
 package kimchiapi
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
-
-	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
-
-// Budget domain types and client for the ai-optimizer budgets API
-// (/ai-optimizer/v1beta/organizations/{org}/...).
 
 // BudgetType controls how spend is tracked for team and organization budgets.
 type BudgetType string
@@ -43,8 +35,8 @@ const (
 	ProviderLimitTypeCapped    ProviderLimitType = "capped"
 )
 
-// ProviderBudgetEntry limits spend for one provider.
-type ProviderBudgetEntry struct {
+// ProviderBudgetLimit limits spend for one provider.
+type ProviderBudgetLimit struct {
 	Provider       string
 	ProviderID     string
 	LimitType      ProviderLimitType
@@ -53,12 +45,12 @@ type ProviderBudgetEntry struct {
 	ProviderName   string
 }
 
-// BudgetConfig is the budget configuration sent on update.
-type BudgetConfig struct {
+// BudgetSettings is the budget configuration sent on update.
+type BudgetSettings struct {
 	BudgetLimitUSD  string
 	BudgetType      BudgetType
 	LimitType       BudgetLimitType
-	ProviderBudgets []ProviderBudgetEntry
+	ProviderBudgets []ProviderBudgetLimit
 }
 
 // BudgetStatus is the computed monthly spend status of a budget.
@@ -68,118 +60,53 @@ type BudgetStatus struct {
 	Exhausted     bool
 }
 
-// APIKeyBudget is the budget of one API key.
-type APIKeyBudget struct {
+// APIKeyBudgetResult is the budget of one API key.
+type APIKeyBudgetResult struct {
 	OrganizationID string
 	APIKeyID       string
-	BudgetConfig
+	BudgetSettings
 	Status BudgetStatus
 }
 
-// UserBudget is the budget of one user.
-type UserBudget struct {
+// UserBudgetResult is the budget of one user.
+type UserBudgetResult struct {
 	OrganizationID string
 	UserID         string
-	BudgetConfig
+	BudgetSettings
 	Status BudgetStatus
 
 	ResolvedBudgetLimitUSD string
 	ResolvedBudgetType     string
 }
 
-// TeamBudget is the budget of one team.
-type TeamBudget struct {
+// TeamBudgetResult is the budget of one team.
+type TeamBudgetResult struct {
 	OrganizationID string
 	TeamID         string
-	BudgetConfig
+	BudgetSettings
 	Status BudgetStatus
 }
 
-// OrganizationBudget is one organization budget (per budget type).
-type OrganizationBudget struct {
+// OrganizationBudgetResult is one organization budget (per budget type).
+type OrganizationBudgetResult struct {
 	OrganizationID string
-	BudgetConfig
+	BudgetSettings
 	Status BudgetStatus
 }
-
-// Wire types (protojson camelCase).
-
-type wireBudgetConfig struct {
-	BudgetLimitUSD  string               `json:"budgetLimitUsd"`
-	BudgetType      string               `json:"budgetType,omitempty"`
-	LimitType       string               `json:"limitType,omitempty"`
-	ProviderBudgets []wireProviderBudget `json:"providerBudgets,omitempty"`
-}
-
-type wireProviderBudget struct {
-	Provider       string `json:"provider,omitempty"`
-	ProviderID     string `json:"providerId,omitempty"`
-	LimitType      string `json:"limitType"`
-	BudgetLimitUSD string `json:"budgetLimitUsd,omitempty"`
-	UsageUSD       string `json:"usageUsd,omitempty"`
-	ProviderName   string `json:"providerName,omitempty"`
-}
-
-type wireBudgetFields struct {
-	OrganizationID  string               `json:"organizationId"`
-	BudgetLimitUSD  string               `json:"budgetLimitUsd"`
-	TotalSpendUSD   string               `json:"totalSpendUsd"`
-	UsagePct        string               `json:"usagePct"`
-	Exhausted       bool                 `json:"exhausted"`
-	ProviderBudgets []wireProviderBudget `json:"providerBudgets,omitempty"`
-}
-
-type wireAPIKeyBudget struct {
-	APIKeyID string `json:"apiKeyId"`
-	wireBudgetFields
-}
-
-type wireUserBudget struct {
-	UserID    string `json:"userId"`
-	LimitType string `json:"limitType,omitempty"`
-	wireBudgetFields
-	ResolvedBudgetLimitUSD string `json:"resolvedBudgetLimitUsd,omitempty"`
-	ResolvedBudgetType     string `json:"resolvedBudgetType,omitempty"`
-}
-
-type wireTeamBudget struct {
-	TeamID     string `json:"teamId"`
-	BudgetType string `json:"budgetType,omitempty"`
-	wireBudgetFields
-}
-
-type wireOrganizationBudget struct {
-	BudgetType string `json:"budgetType,omitempty"`
-	wireBudgetFields
-}
-
-// Enum name mapping (protojson emits enum value names).
-const (
-	wireBudgetTypePerUser = "BUDGET_TYPE_PER_USER"
-	wireBudgetTypePooled  = "BUDGET_TYPE_POOLED"
-
-	wireLimitTypeCapped    = "BUDGET_LIMIT_TYPE_CAPPED"
-	wireLimitTypeUnlimited = "BUDGET_LIMIT_TYPE_UNLIMITED"
-	wireLimitTypeInherit   = "BUDGET_LIMIT_TYPE_INHERIT"
-
-	wireProviderLimitDisabled  = "PROVIDER_BUDGET_LIMIT_TYPE_DISABLED"
-	wireProviderLimitUnlimited = "PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED"
-	wireProviderLimitCapped    = "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED"
-)
 
 func budgetTypeToWire(t BudgetType) string {
 	switch t {
 	case BudgetTypePooled:
-		return wireBudgetTypePooled
+		return "BUDGET_TYPE_POOLED"
 	case BudgetTypePerUser:
-		return wireBudgetTypePerUser
+		return "BUDGET_TYPE_PER_USER"
 	default:
 		return ""
 	}
 }
 
 func budgetTypeFromWire(w string) BudgetType {
-	if w == wireBudgetTypePooled {
+	if w == "BUDGET_TYPE_POOLED" {
 		return BudgetTypePooled
 	}
 	return BudgetTypePerUser
@@ -188,11 +115,11 @@ func budgetTypeFromWire(w string) BudgetType {
 func limitTypeToWire(t BudgetLimitType) string {
 	switch t {
 	case BudgetLimitTypeUnlimited:
-		return wireLimitTypeUnlimited
+		return "BUDGET_LIMIT_TYPE_UNLIMITED"
 	case BudgetLimitTypeInherit:
-		return wireLimitTypeInherit
+		return "BUDGET_LIMIT_TYPE_INHERIT"
 	case BudgetLimitTypeCapped:
-		return wireLimitTypeCapped
+		return "BUDGET_LIMIT_TYPE_CAPPED"
 	default:
 		return ""
 	}
@@ -200,248 +127,419 @@ func limitTypeToWire(t BudgetLimitType) string {
 
 func limitTypeFromWire(w string) BudgetLimitType {
 	switch w {
-	case wireLimitTypeUnlimited:
+	case "BUDGET_LIMIT_TYPE_UNLIMITED":
 		return BudgetLimitTypeUnlimited
-	case wireLimitTypeInherit:
+	case "BUDGET_LIMIT_TYPE_INHERIT":
 		return BudgetLimitTypeInherit
 	default:
 		return BudgetLimitTypeCapped
 	}
 }
 
-func providerLimitTypeToWire(t ProviderLimitType) string {
-	switch t {
-	case ProviderLimitTypeUnlimited:
-		return wireProviderLimitUnlimited
-	case ProviderLimitTypeCapped:
-		return wireProviderLimitCapped
-	default:
-		return wireProviderLimitDisabled
-	}
-}
-
 func providerLimitTypeFromWire(w string) ProviderLimitType {
 	switch w {
-	case wireProviderLimitUnlimited:
+	case "PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED":
 		return ProviderLimitTypeUnlimited
-	case wireProviderLimitCapped:
+	case "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED":
 		return ProviderLimitTypeCapped
 	default:
 		return ProviderLimitTypeDisabled
 	}
 }
 
-func toWireBudgetConfig(c BudgetConfig) wireBudgetConfig {
-	w := wireBudgetConfig{
-		BudgetLimitUSD: c.BudgetLimitUSD,
-		BudgetType:     budgetTypeToWire(c.BudgetType),
-		LimitType:      limitTypeToWire(c.LimitType),
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
 	}
-	for _, p := range c.ProviderBudgets {
-		w.ProviderBudgets = append(w.ProviderBudgets, wireProviderBudget{
-			Provider:       p.Provider,
-			ProviderID:     p.ProviderID,
-			LimitType:      providerLimitTypeToWire(p.LimitType),
-			BudgetLimitUSD: p.BudgetLimitUSD,
-		})
-	}
-	return w
+	return &value
 }
 
-func fromWireProviderBudgets(entries []wireProviderBudget) []ProviderBudgetEntry {
-	out := make([]ProviderBudgetEntry, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, ProviderBudgetEntry{
-			Provider:       e.Provider,
-			ProviderID:     e.ProviderID,
-			LimitType:      providerLimitTypeFromWire(e.LimitType),
-			BudgetLimitUSD: e.BudgetLimitUSD,
-			UsageUSD:       e.UsageUSD,
-			ProviderName:   e.ProviderName,
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func budgetTypePointer(value string) *BudgetConfigBudgetType {
+	if value == "" {
+		return nil
+	}
+	wire := BudgetConfigBudgetType(value)
+	return &wire
+}
+
+func limitTypePointer(value string) *BudgetConfigLimitType {
+	if value == "" {
+		return nil
+	}
+	wire := BudgetConfigLimitType(value)
+	return &wire
+}
+
+func providerBudgetsToWire(entries []ProviderBudgetLimit) *[]ProviderBudgetEntry {
+	if len(entries) == 0 {
+		return nil
+	}
+	wire := make([]ProviderBudgetEntry, 0, len(entries))
+	for _, entry := range entries {
+		var limitType *ProviderBudgetEntryLimitType
+		if entry.LimitType != "" {
+			value := ProviderBudgetEntryLimitType("PROVIDER_BUDGET_LIMIT_TYPE_" + strings.ToUpper(string(entry.LimitType)))
+			limitType = &value
+		}
+		wire = append(wire, ProviderBudgetEntry{
+			Provider:       optionalString(entry.Provider),
+			ProviderId:     optionalString(entry.ProviderID),
+			LimitType:      limitType,
+			BudgetLimitUsd: optionalString(entry.BudgetLimitUSD),
+		})
+	}
+	return &wire
+}
+
+func providerBudgetsFromWire(entries *[]ProviderBudgetEntry) []ProviderBudgetLimit {
+	if entries == nil {
+		return nil
+	}
+	out := make([]ProviderBudgetLimit, 0, len(*entries))
+	for _, entry := range *entries {
+		out = append(out, ProviderBudgetLimit{
+			Provider:       stringValue(entry.Provider),
+			ProviderID:     stringValue(entry.ProviderId),
+			LimitType:      providerLimitTypeFromWire(stringValueEnum(entry.LimitType)),
+			BudgetLimitUSD: stringValue(entry.BudgetLimitUsd),
+			UsageUSD:       stringValue(entry.UsageUsd),
+			ProviderName:   stringValue(entry.ProviderName),
 		})
 	}
 	return out
 }
 
-func fromWireBudgetFields(w wireBudgetFields) (BudgetConfig, BudgetStatus) {
-	cfg := BudgetConfig{
-		BudgetLimitUSD:  w.BudgetLimitUSD,
-		ProviderBudgets: fromWireProviderBudgets(w.ProviderBudgets),
+func stringValueEnum[T ~string](value *T) string {
+	if value == nil {
+		return ""
 	}
-	status := BudgetStatus{
-		TotalSpendUSD: w.TotalSpendUSD,
-		UsagePct:      w.UsagePct,
-		Exhausted:     w.Exhausted,
-	}
-	return cfg, status
+	return string(*value)
 }
 
-func (c *Client) budgetPath(organizationID, suffix string) string {
-	return fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/%s", organizationID, suffix)
+func budgetSettings(limit *string, entries *[]ProviderBudgetEntry) BudgetSettings {
+	return BudgetSettings{
+		BudgetLimitUSD:  stringValue(limit),
+		ProviderBudgets: providerBudgetsFromWire(entries),
+	}
+}
+
+func budgetStatus(totalSpend, usagePct *string, exhausted *bool) BudgetStatus {
+	status := BudgetStatus{TotalSpendUSD: stringValue(totalSpend), UsagePct: stringValue(usagePct)}
+	if exhausted != nil {
+		status.Exhausted = *exhausted
+	}
+	return status
+}
+
+func apiKeyBudgetResult(value *APIKeyBudget) APIKeyBudgetResult {
+	return APIKeyBudgetResult{
+		OrganizationID: stringValue(value.OrganizationId),
+		APIKeyID:       stringValue(value.ApiKeyId),
+		BudgetSettings: budgetSettings(value.BudgetLimitUsd, value.ProviderBudgets),
+		Status:         budgetStatus(value.TotalSpendUsd, value.UsagePct, value.Exhausted),
+	}
+}
+
+func userBudgetResult(value *UserBudget) UserBudgetResult {
+	settings := budgetSettings(value.BudgetLimitUsd, value.ProviderBudgets)
+	settings.LimitType = limitTypeFromWire(stringValueEnum(value.LimitType))
+	return UserBudgetResult{
+		OrganizationID:         stringValue(value.OrganizationId),
+		UserID:                 stringValue(value.UserId),
+		BudgetSettings:         settings,
+		Status:                 budgetStatus(value.TotalSpendUsd, value.UsagePct, value.Exhausted),
+		ResolvedBudgetLimitUSD: stringValue(value.ResolvedBudgetLimitUsd),
+		ResolvedBudgetType:     userResolvedTypeFromWire(stringValueEnum(value.ResolvedBudgetType)),
+	}
+}
+
+func teamBudgetResult(value *TeamBudget) TeamBudgetResult {
+	settings := budgetSettings(value.BudgetLimitUsd, value.ProviderBudgets)
+	settings.BudgetType = budgetTypeFromWire(stringValueEnum(value.BudgetType))
+	return TeamBudgetResult{
+		OrganizationID: stringValue(value.OrganizationId),
+		TeamID:         stringValue(value.TeamId),
+		BudgetSettings: settings,
+		Status:         budgetStatus(value.TotalSpendUsd, value.UsagePct, value.Exhausted),
+	}
+}
+
+func organizationBudgetResult(value *OrganizationBudget) OrganizationBudgetResult {
+	settings := budgetSettings(value.BudgetLimitUsd, value.ProviderBudgets)
+	settings.BudgetType = budgetTypeFromWire(stringValueEnum(value.BudgetType))
+	return OrganizationBudgetResult{
+		OrganizationID: stringValue(value.OrganizationId),
+		BudgetSettings: settings,
+		Status:         budgetStatus(value.TotalSpendUsd, value.UsagePct, value.Exhausted),
+	}
+}
+
+func validateBudgetPath(organizationID, ownerKind, ownerID string) error {
+	if err := ValidateID("organization id", organizationID); err != nil {
+		return err
+	}
+	if ownerKind != "" {
+		return ValidateID(ownerKind, ownerID)
+	}
+	return nil
+}
+
+func (c *Client) budgetDelete(operation func() (*http.Response, error)) error {
+	resp, err := operation()
+	if err != nil {
+		return &TransportError{Method: http.MethodDelete, URL: c.baseURL, Err: err}
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return &TransportError{Method: http.MethodDelete, URL: c.baseURL, Err: err}
+	}
+	if resp.StatusCode >= http.StatusMultipleChoices {
+		return c.apiError(resp.StatusCode, body)
+	}
+	return nil
 }
 
 // UpdateAPIKeyBudget upserts the budget for one API key.
-func (c *Client) UpdateAPIKeyBudget(ctx context.Context, organizationID, apiKeyID string, config BudgetConfig) (APIKeyBudget, error) {
-	var out wireAPIKeyBudget
-	if err := c.doJSON(ctx, http.MethodPatch, c.budgetPath(organizationID, "api-keys/"+apiKeyID+"/budget"), toWireBudgetConfig(config), &out); err != nil {
-		return APIKeyBudget{}, err
+func (c *Client) UpdateAPIKeyBudget(ctx context.Context, organizationID, apiKeyID string, config BudgetSettings) (APIKeyBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "API key id", apiKeyID); err != nil {
+		return APIKeyBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return APIKeyBudget{
-		OrganizationID: out.OrganizationID,
-		APIKeyID:       out.APIKeyID,
-		BudgetConfig:   cfg,
-		Status:         status,
-	}, nil
+	resp, err := c.writeAPI.APIKeysAPIUpdateAPIKeyBudgetWithResponse(ctx, organizationID, apiKeyID, APIKeyBudgetConfig{
+		BudgetLimitUsd:  &config.BudgetLimitUSD,
+		ProviderBudgets: providerBudgetsToWire(config.ProviderBudgets),
+	})
+	if err != nil {
+		return APIKeyBudgetResult{}, &TransportError{Method: http.MethodPatch, URL: c.baseURL, Err: err}
+	}
+	if resp.StatusCode() >= http.StatusMultipleChoices {
+		return APIKeyBudgetResult{}, c.apiError(resp.StatusCode(), resp.Body)
+	}
+	if resp.JSON200 == nil {
+		return APIKeyBudgetResult{}, errors.New("kimchi API returned an empty API key budget update response")
+	}
+	return apiKeyBudgetResult(resp.JSON200), nil
 }
 
 // GetAPIKeyBudget fetches the budget for one API key.
-func (c *Client) GetAPIKeyBudget(ctx context.Context, organizationID, apiKeyID string) (APIKeyBudget, error) {
-	var out wireAPIKeyBudget
-	if err := c.doJSON(ctx, http.MethodGet, c.budgetPath(organizationID, "api-keys/"+apiKeyID+"/budget"), nil, &out); err != nil {
-		return APIKeyBudget{}, err
+func (c *Client) GetAPIKeyBudget(ctx context.Context, organizationID, apiKeyID string) (APIKeyBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "API key id", apiKeyID); err != nil {
+		return APIKeyBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return APIKeyBudget{
-		OrganizationID: out.OrganizationID,
-		APIKeyID:       out.APIKeyID,
-		BudgetConfig:   cfg,
-		Status:         status,
-	}, nil
+	resp, err := c.retryGET(ctx, func() (*http.Response, error) {
+		return c.api.APIKeysAPIGetAPIKeyBudget(ctx, organizationID, apiKeyID)
+	})
+	if err != nil {
+		return APIKeyBudgetResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	parsed, err := ParseAPIKeysAPIGetAPIKeyBudgetResponse(resp)
+	if err != nil {
+		return APIKeyBudgetResult{}, fmt.Errorf("parse get API key budget response: %w", err)
+	}
+	if parsed.StatusCode() >= http.StatusMultipleChoices {
+		return APIKeyBudgetResult{}, c.apiError(parsed.StatusCode(), parsed.Body)
+	}
+	if parsed.JSON200 == nil {
+		return APIKeyBudgetResult{}, errors.New("kimchi API returned an empty API key budget get response")
+	}
+	return apiKeyBudgetResult(parsed.JSON200), nil
 }
 
 // DeleteAPIKeyBudget removes the budget for one API key.
 func (c *Client) DeleteAPIKeyBudget(ctx context.Context, organizationID, apiKeyID string) error {
-	return c.doJSON(ctx, http.MethodDelete, c.budgetPath(organizationID, "api-keys/"+apiKeyID+"/budget"), nil, nil)
+	if err := validateBudgetPath(organizationID, "API key id", apiKeyID); err != nil {
+		return err
+	}
+	return c.budgetDelete(func() (*http.Response, error) {
+		return c.api.APIKeysAPIDeleteAPIKeyBudget(ctx, organizationID, apiKeyID)
+	})
 }
 
 // UpdateUserBudget upserts the budget for one user.
-func (c *Client) UpdateUserBudget(ctx context.Context, organizationID, userID string, config BudgetConfig) (UserBudget, error) {
-	var out wireUserBudget
-	if err := c.doJSON(ctx, http.MethodPatch, c.budgetPath(organizationID, "users/"+userID+"/budget"), toWireBudgetConfig(config), &out); err != nil {
-		return UserBudget{}, err
+func (c *Client) UpdateUserBudget(ctx context.Context, organizationID, userID string, config BudgetSettings) (UserBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "user id", userID); err != nil {
+		return UserBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	cfg.LimitType = limitTypeFromWire(out.LimitType)
-	return UserBudget{
-		OrganizationID:         out.OrganizationID,
-		UserID:                 out.UserID,
-		BudgetConfig:           cfg,
-		Status:                 status,
-		ResolvedBudgetLimitUSD: out.ResolvedBudgetLimitUSD,
-		ResolvedBudgetType:     userResolvedTypeFromWire(out.ResolvedBudgetType),
-	}, nil
+	resp, err := c.writeAPI.APIKeysAPIUpdateUserBudgetWithResponse(ctx, organizationID, userID, BudgetConfig{
+		BudgetLimitUsd:  &config.BudgetLimitUSD,
+		LimitType:       limitTypePointer(limitTypeToWire(config.LimitType)),
+		ProviderBudgets: providerBudgetsToWire(config.ProviderBudgets),
+	})
+	if err != nil {
+		return UserBudgetResult{}, &TransportError{Method: http.MethodPatch, URL: c.baseURL, Err: err}
+	}
+	if resp.StatusCode() >= http.StatusMultipleChoices {
+		return UserBudgetResult{}, c.apiError(resp.StatusCode(), resp.Body)
+	}
+	if resp.JSON200 == nil {
+		return UserBudgetResult{}, errors.New("kimchi API returned an empty user budget update response")
+	}
+	return userBudgetResult(resp.JSON200), nil
 }
 
 // GetUserBudget fetches the budget for one user.
-func (c *Client) GetUserBudget(ctx context.Context, organizationID, userID string) (UserBudget, error) {
-	var out wireUserBudget
-	if err := c.doJSON(ctx, http.MethodGet, c.budgetPath(organizationID, "users/"+userID+"/budget"), nil, &out); err != nil {
-		return UserBudget{}, err
+func (c *Client) GetUserBudget(ctx context.Context, organizationID, userID string) (UserBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "user id", userID); err != nil {
+		return UserBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	cfg.LimitType = limitTypeFromWire(out.LimitType)
-	return UserBudget{
-		OrganizationID:         out.OrganizationID,
-		UserID:                 out.UserID,
-		BudgetConfig:           cfg,
-		Status:                 status,
-		ResolvedBudgetLimitUSD: out.ResolvedBudgetLimitUSD,
-		ResolvedBudgetType:     userResolvedTypeFromWire(out.ResolvedBudgetType),
-	}, nil
+	resp, err := c.retryGET(ctx, func() (*http.Response, error) {
+		return c.api.APIKeysAPIGetUserBudget(ctx, organizationID, userID)
+	})
+	if err != nil {
+		return UserBudgetResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	parsed, err := ParseAPIKeysAPIGetUserBudgetResponse(resp)
+	if err != nil {
+		return UserBudgetResult{}, fmt.Errorf("parse get user budget response: %w", err)
+	}
+	if parsed.StatusCode() >= http.StatusMultipleChoices {
+		return UserBudgetResult{}, c.apiError(parsed.StatusCode(), parsed.Body)
+	}
+	if parsed.JSON200 == nil {
+		return UserBudgetResult{}, errors.New("kimchi API returned an empty user budget get response")
+	}
+	return userBudgetResult(parsed.JSON200), nil
 }
 
 // DeleteUserBudget removes the budget for one user.
 func (c *Client) DeleteUserBudget(ctx context.Context, organizationID, userID string) error {
-	return c.doJSON(ctx, http.MethodDelete, c.budgetPath(organizationID, "users/"+userID+"/budget"), nil, nil)
+	if err := validateBudgetPath(organizationID, "user id", userID); err != nil {
+		return err
+	}
+	return c.budgetDelete(func() (*http.Response, error) {
+		return c.api.APIKeysAPIDeleteUserBudget(ctx, organizationID, userID)
+	})
 }
 
 // UpdateTeamBudget upserts the budget for one team.
-func (c *Client) UpdateTeamBudget(ctx context.Context, organizationID, teamID string, config BudgetConfig) (TeamBudget, error) {
-	var out wireTeamBudget
-	if err := c.doJSON(ctx, http.MethodPatch, c.budgetPath(organizationID, "teams/"+teamID+"/budget"), toWireBudgetConfig(config), &out); err != nil {
-		return TeamBudget{}, err
+func (c *Client) UpdateTeamBudget(ctx context.Context, organizationID, teamID string, config BudgetSettings) (TeamBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "team id", teamID); err != nil {
+		return TeamBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return TeamBudget{
-		OrganizationID: out.OrganizationID,
-		TeamID:         out.TeamID,
-		BudgetConfig: BudgetConfig{
-			BudgetLimitUSD:  cfg.BudgetLimitUSD,
-			BudgetType:      budgetTypeFromWire(out.BudgetType),
-			ProviderBudgets: cfg.ProviderBudgets,
-		},
-		Status: status,
-	}, nil
+	resp, err := c.writeAPI.APIKeysAPIUpdateTeamBudgetWithResponse(ctx, organizationID, teamID, BudgetConfig{
+		BudgetLimitUsd:  &config.BudgetLimitUSD,
+		BudgetType:      budgetTypePointer(budgetTypeToWire(config.BudgetType)),
+		ProviderBudgets: providerBudgetsToWire(config.ProviderBudgets),
+	})
+	if err != nil {
+		return TeamBudgetResult{}, &TransportError{Method: http.MethodPatch, URL: c.baseURL, Err: err}
+	}
+	if resp.StatusCode() >= http.StatusMultipleChoices {
+		return TeamBudgetResult{}, c.apiError(resp.StatusCode(), resp.Body)
+	}
+	if resp.JSON200 == nil {
+		return TeamBudgetResult{}, errors.New("kimchi API returned an empty team budget update response")
+	}
+	return teamBudgetResult(resp.JSON200), nil
 }
 
 // GetTeamBudget fetches the budget for one team.
-func (c *Client) GetTeamBudget(ctx context.Context, organizationID, teamID string) (TeamBudget, error) {
-	var out wireTeamBudget
-	if err := c.doJSON(ctx, http.MethodGet, c.budgetPath(organizationID, "teams/"+teamID+"/budget"), nil, &out); err != nil {
-		return TeamBudget{}, err
+func (c *Client) GetTeamBudget(ctx context.Context, organizationID, teamID string) (TeamBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "team id", teamID); err != nil {
+		return TeamBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return TeamBudget{
-		OrganizationID: out.OrganizationID,
-		TeamID:         out.TeamID,
-		BudgetConfig: BudgetConfig{
-			BudgetLimitUSD:  cfg.BudgetLimitUSD,
-			BudgetType:      budgetTypeFromWire(out.BudgetType),
-			ProviderBudgets: cfg.ProviderBudgets,
-		},
-		Status: status,
-	}, nil
+	resp, err := c.retryGET(ctx, func() (*http.Response, error) {
+		return c.api.APIKeysAPIGetTeamBudget(ctx, organizationID, teamID)
+	})
+	if err != nil {
+		return TeamBudgetResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	parsed, err := ParseAPIKeysAPIGetTeamBudgetResponse(resp)
+	if err != nil {
+		return TeamBudgetResult{}, fmt.Errorf("parse get team budget response: %w", err)
+	}
+	if parsed.StatusCode() >= http.StatusMultipleChoices {
+		return TeamBudgetResult{}, c.apiError(parsed.StatusCode(), parsed.Body)
+	}
+	if parsed.JSON200 == nil {
+		return TeamBudgetResult{}, errors.New("kimchi API returned an empty team budget get response")
+	}
+	return teamBudgetResult(parsed.JSON200), nil
 }
 
 // DeleteTeamBudget removes the budget for one team.
 func (c *Client) DeleteTeamBudget(ctx context.Context, organizationID, teamID string) error {
-	return c.doJSON(ctx, http.MethodDelete, c.budgetPath(organizationID, "teams/"+teamID+"/budget"), nil, nil)
+	if err := validateBudgetPath(organizationID, "team id", teamID); err != nil {
+		return err
+	}
+	return c.budgetDelete(func() (*http.Response, error) {
+		return c.api.APIKeysAPIDeleteTeamBudget(ctx, organizationID, teamID)
+	})
 }
 
 // UpdateOrganizationBudget upserts one organization budget (per type).
-func (c *Client) UpdateOrganizationBudget(ctx context.Context, organizationID string, config BudgetConfig) (OrganizationBudget, error) {
-	var out wireOrganizationBudget
-	if err := c.doJSON(ctx, http.MethodPatch, c.budgetPath(organizationID, "budget"), toWireBudgetConfig(config), &out); err != nil {
-		return OrganizationBudget{}, err
+func (c *Client) UpdateOrganizationBudget(ctx context.Context, organizationID string, config BudgetSettings) (OrganizationBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "", ""); err != nil {
+		return OrganizationBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return OrganizationBudget{
-		OrganizationID: out.OrganizationID,
-		BudgetConfig: BudgetConfig{
-			BudgetLimitUSD:  cfg.BudgetLimitUSD,
-			BudgetType:      budgetTypeFromWire(out.BudgetType),
-			ProviderBudgets: cfg.ProviderBudgets,
-		},
-		Status: status,
-	}, nil
+	wireType := budgetTypeToWire(config.BudgetType)
+	var budgetType *OrganizationBudgetConfigBudgetType
+	if wireType != "" {
+		value := OrganizationBudgetConfigBudgetType(wireType)
+		budgetType = &value
+	}
+	resp, err := c.writeAPI.APIKeysAPIUpdateOrganizationBudgetWithResponse(ctx, organizationID, OrganizationBudgetConfig{
+		BudgetLimitUsd:  &config.BudgetLimitUSD,
+		BudgetType:      budgetType,
+		ProviderBudgets: providerBudgetsToWire(config.ProviderBudgets),
+	})
+	if err != nil {
+		return OrganizationBudgetResult{}, &TransportError{Method: http.MethodPatch, URL: c.baseURL, Err: err}
+	}
+	if resp.StatusCode() >= http.StatusMultipleChoices {
+		return OrganizationBudgetResult{}, c.apiError(resp.StatusCode(), resp.Body)
+	}
+	if resp.JSON200 == nil {
+		return OrganizationBudgetResult{}, errors.New("kimchi API returned an empty organization budget update response")
+	}
+	return organizationBudgetResult(resp.JSON200), nil
 }
 
 // GetOrganizationBudget fetches one organization budget by type.
-func (c *Client) GetOrganizationBudget(ctx context.Context, organizationID string, budgetType BudgetType) (OrganizationBudget, error) {
-	query := url.Values{"budgetType": []string{budgetTypeToWire(budgetType)}}
-	var out wireOrganizationBudget
-	path := c.budgetPath(organizationID, "budget") + "?" + query.Encode()
-	if err := c.doJSON(ctx, http.MethodGet, path, nil, &out); err != nil {
-		return OrganizationBudget{}, err
+func (c *Client) GetOrganizationBudget(ctx context.Context, organizationID string, budgetType BudgetType) (OrganizationBudgetResult, error) {
+	if err := validateBudgetPath(organizationID, "", ""); err != nil {
+		return OrganizationBudgetResult{}, err
 	}
-	cfg, status := fromWireBudgetFields(out.wireBudgetFields)
-	return OrganizationBudget{
-		OrganizationID: out.OrganizationID,
-		BudgetConfig: BudgetConfig{
-			BudgetLimitUSD:  cfg.BudgetLimitUSD,
-			BudgetType:      budgetTypeFromWire(out.BudgetType),
-			ProviderBudgets: cfg.ProviderBudgets,
-		},
-		Status: status,
-	}, nil
+	wireType := APIKeysAPIGetOrganizationBudgetParamsBudgetType(budgetTypeToWire(budgetType))
+	resp, err := c.retryGET(ctx, func() (*http.Response, error) {
+		return c.api.APIKeysAPIGetOrganizationBudget(ctx, organizationID, &APIKeysAPIGetOrganizationBudgetParams{BudgetType: &wireType})
+	})
+	if err != nil {
+		return OrganizationBudgetResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	parsed, err := ParseAPIKeysAPIGetOrganizationBudgetResponse(resp)
+	if err != nil {
+		return OrganizationBudgetResult{}, fmt.Errorf("parse get organization budget response: %w", err)
+	}
+	if parsed.StatusCode() >= http.StatusMultipleChoices {
+		return OrganizationBudgetResult{}, c.apiError(parsed.StatusCode(), parsed.Body)
+	}
+	if parsed.JSON200 == nil {
+		return OrganizationBudgetResult{}, errors.New("kimchi API returned an empty organization budget get response")
+	}
+	return organizationBudgetResult(parsed.JSON200), nil
 }
 
 // DeleteOrganizationBudget removes one organization budget by type.
 func (c *Client) DeleteOrganizationBudget(ctx context.Context, organizationID string, budgetType BudgetType) error {
-	query := url.Values{"budgetType": []string{budgetTypeToWire(budgetType)}}
-	path := c.budgetPath(organizationID, "budget") + "?" + query.Encode()
-	return c.doJSON(ctx, http.MethodDelete, path, nil, nil)
+	if err := validateBudgetPath(organizationID, "", ""); err != nil {
+		return err
+	}
+	wireType := APIKeysAPIDeleteOrganizationBudgetParamsBudgetType(budgetTypeToWire(budgetType))
+	return c.budgetDelete(func() (*http.Response, error) {
+		return c.api.APIKeysAPIDeleteOrganizationBudget(ctx, organizationID, &APIKeysAPIDeleteOrganizationBudgetParams{BudgetType: &wireType})
+	})
 }
 
 func userResolvedTypeFromWire(w string) string {
@@ -457,103 +555,4 @@ func userResolvedTypeFromWire(w string) string {
 	default:
 		return ""
 	}
-}
-
-// doJSON issues an HTTP request and decodes a JSON response. It uses the
-// write client for mutating verbs (no retry) and the read client for GET
-// (with retry), matching the existing client's method-aware behaviour.
-func (c *Client) doJSON(ctx context.Context, method, path string, body interface{}, out interface{}) error {
-	fullURL := strings.TrimRight(c.baseURL, "/") + path
-	return c.doRequest(ctx, method, fullURL, body, out)
-}
-
-// doRequest sends the raw HTTP request. Mutating verbs go through the
-// non-retrying write client; GETs go through the retrying read client.
-func (c *Client) doRequest(ctx context.Context, method, url string, body interface{}, out interface{}) error {
-	var reqBody []byte
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return fmt.Errorf("encoding request body: %w", err)
-		}
-		reqBody = b
-	}
-
-	client := c.http
-	if method != http.MethodGet && method != http.MethodHead {
-		client = c.writeHTTP
-	}
-
-	req, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(reqBody))
-	if err != nil {
-		return fmt.Errorf("building request: %w", err)
-	}
-	// Register tflog masks so the API key never appears in debug logs:
-	// value masking (render-agnostic) + header-key masking (targeted).
-	ctx = tflog.MaskAllFieldValuesStrings(ctx, c.apiKey)
-	ctx = tflog.MaskFieldValuesWithFieldKeys(ctx, "X-API-Key", "Authorization")
-	req = req.WithContext(ctx)
-	tflog.Debug(ctx, "budget API request", map[string]interface{}{
-		"method": method,
-		"url":    url,
-	})
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-API-Key", c.apiKey)
-	if c.userAgent != "" {
-		req.Header.Set("User-Agent", c.userAgent)
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("request failed: %w", err)
-	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, resp.Body)
-		_ = resp.Body.Close()
-	}()
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return budgetErrorFromResponse(url, resp.StatusCode, resp.Body)
-	}
-	if out == nil {
-		return nil
-	}
-	return json.NewDecoder(resp.Body).Decode(out)
-}
-
-func budgetErrorFromResponse(path string, status int, body io.Reader) error {
-	msg := readBounded(body, 64*1024)
-	if msg == "" {
-		msg = http.StatusText(status)
-	}
-	return &BudgetError{Endpoint: path, StatusCode: status, Message: msg}
-}
-
-func readBounded(r io.Reader, n int64) string {
-	b, _ := io.ReadAll(io.LimitReader(r, n))
-	return strings.TrimSpace(string(b))
-}
-
-// BudgetError is a typed budget API error.
-type BudgetError struct {
-	Endpoint   string
-	StatusCode int
-	Message    string
-}
-
-func (e *BudgetError) Error() string {
-	if e.Endpoint != "" && e.StatusCode != 0 {
-		return fmt.Sprintf("budget API error at %s (HTTP %d): %s", e.Endpoint, e.StatusCode, e.Message)
-	}
-	return e.Message
-}
-
-// IsBudgetNotFound reports whether err is a 404 from the budget API.
-func IsBudgetNotFound(err error) bool {
-	var berr *BudgetError
-	if errors.As(err, &berr) {
-		return berr.StatusCode == http.StatusNotFound
-	}
-	return false
 }

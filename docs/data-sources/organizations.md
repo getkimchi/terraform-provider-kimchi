@@ -3,12 +3,12 @@
 page_title: "kimchi_organizations Data Source - kimchi"
 subcategory: ""
 description: |-
-  Lists all organizations accessible with the configured API key. Use the IDs to set organization_id on the provider or to reference budgets and other org-scoped resources.
+  Lists all organizations accessible with the configured API key. Use the IDs to set organization_id on the provider or to reference budgets and other org-scoped resources. The data source also works when the key can see several organizations and none is chosen. When organization_id of the provider is set, it must be known at plan time.
 ---
 
 # kimchi_organizations (Data Source)
 
-Lists all organizations accessible with the configured API key. Use the IDs to set `organization_id` on the provider or to reference budgets and other org-scoped resources.
+Lists all organizations accessible with the configured API key. Use the IDs to set `organization_id` on the provider or to reference budgets and other org-scoped resources. The data source also works when the key can see several organizations and none is chosen. When `organization_id` of the provider is set, it must be known at plan time.
 
 
 

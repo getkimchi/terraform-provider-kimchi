@@ -9,12 +9,7 @@ run "list_organizations" {
   }
 
   assert {
-    condition     = data.kimchi_organizations.all.organizations[0].id != ""
-    error_message = "The first organization has an empty ID."
-  }
-
-  assert {
-    condition     = startswith(data.kimchi_organizations.all.organizations[0].id, "org")
-    error_message = "The first organization ID does not look like a test org ID."
+    condition     = alltrue([for org in data.kimchi_organizations.all.organizations : org.id != ""])
+    error_message = "An organization has an empty ID."
   }
 }

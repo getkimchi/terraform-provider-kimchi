@@ -25,9 +25,10 @@ type kimchiProvider struct {
 }
 
 type providerData struct {
-	client         *kimchiapi.Client
-	organizationID string
-	members        *memberDirectoryStore
+	client           *kimchiapi.Client
+	organizationID   string
+	organizationHelp string // why organizationID is empty; shown when a resource needs an organization
+	members          *memberDirectoryStore
 }
 
 func New(version string) func() provider.Provider {
@@ -115,6 +116,7 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	}
 
 	organizationID, err = client.ResolveOrganization(ctx, organizationID)
+	var organizationHelp string
 	if err != nil {
 		var apiErr *kimchiapi.APIError
 		if errors.As(err, &apiErr) && apiErr.StatusCode == 401 {
@@ -124,17 +126,37 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 			)
 			return
 		}
-		resp.Diagnostics.AddError("Unable to determine Kimchi organization", err.Error())
-		return
+		var selectionErr *kimchiapi.OrganizationSelectionError
+		if errors.As(err, &selectionErr) {
+			// The key sees none or several organizations and none was chosen.
+			// The data source can still list them, so Configure succeeds with an
+			// empty organization and keeps the explanation for resources.
+			organizationHelp = selectionErr.Error()
+		} else {
+			resp.Diagnostics.AddError("Unable to determine Kimchi organization", err.Error())
+			return
+		}
 	}
 
 	data := &providerData{
-		client:         client,
-		organizationID: organizationID,
-		members:        newMemberDirectoryStore(client, organizationID),
+		client:           client,
+		organizationID:   organizationID,
+		organizationHelp: organizationHelp,
+		members:          newMemberDirectoryStore(client, organizationID),
 	}
 	resp.ResourceData = data
 	resp.DataSourceData = data
+}
+
+// requireOrganization returns the provider organization ID for a resource
+// Configure method. When the provider has none, it reports why and the
+// resource never runs.
+func requireOrganization(data *providerData, resp *resource.ConfigureResponse) string {
+	if data.organizationID != "" {
+		return data.organizationID
+	}
+	resp.Diagnostics.AddError("Unable to determine Kimchi organization", data.organizationHelp)
+	return ""
 }
 
 func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
@@ -149,7 +171,6 @@ func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 		NewUserBudgetResource,
 		NewTeamBudgetResource,
 		NewOrganizationBudgetResource,
-
 	}
 }
 

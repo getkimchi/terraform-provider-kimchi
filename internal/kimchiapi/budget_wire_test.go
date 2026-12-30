@@ -31,6 +31,7 @@ func newWireServer(t *testing.T, response string) (*Client, *[]wireCapture) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	client.retryBaseDelay = 0
 	return client, &captured
 }
 
@@ -42,7 +43,6 @@ func lastCapture(t *testing.T, captured *[]wireCapture) wireCapture {
 	return (*captured)[len(*captured)-1]
 }
 
-// decoded returns the JSON body as a generic map for key-presence assertions.
 func decoded(t *testing.T, body string) map[string]any {
 	t.Helper()
 	var m map[string]any
@@ -55,7 +55,7 @@ func decoded(t *testing.T, body string) map[string]any {
 func TestBudgetWire_ShouldOmitBudgetTypeOnAPIKeyPatch(t *testing.T) {
 	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"100.000000","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetConfig{BudgetLimitUSD: "100.00"})
+	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetSettings{BudgetLimitUSD: "100.00"})
 	if err != nil {
 		t.Fatalf("UpdateAPIKeyBudget: %v", err)
 	}
@@ -80,9 +80,9 @@ func TestBudgetWire_ShouldOmitBudgetTypeOnAPIKeyPatch(t *testing.T) {
 }
 
 func TestBudgetWire_ShouldOmitBudgetTypeOnUserPatch(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","userId":"user-1","budgetLimitUsd":"100.000000","limitType":"capped","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","userId":"user-1","budgetLimitUsd":"100.000000","limitType":"BUDGET_LIMIT_TYPE_CAPPED","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateUserBudget(context.Background(), "org1", "user-1", BudgetConfig{BudgetLimitUSD: "100.00", LimitType: BudgetLimitTypeCapped})
+	_, err := client.UpdateUserBudget(context.Background(), "org1", "user-1", BudgetSettings{BudgetLimitUSD: "100.00", LimitType: BudgetLimitTypeCapped})
 	if err != nil {
 		t.Fatalf("UpdateUserBudget: %v", err)
 	}
@@ -91,15 +91,15 @@ func TestBudgetWire_ShouldOmitBudgetTypeOnUserPatch(t *testing.T) {
 	if _, ok := m["budgetType"]; ok {
 		t.Errorf("budgetType must be omitted on user budget PATCHes; body: %s", lastCapture(t, captured).body)
 	}
-	if got := m["limitType"]; got != wireLimitTypeCapped {
+	if got := m["limitType"]; got != "BUDGET_LIMIT_TYPE_CAPPED" {
 		t.Errorf("limitType = %v, want capped", got)
 	}
 }
 
 func TestBudgetWire_ShouldOmitLimitTypeOnTeamPatch(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","teamId":"team-1","budgetLimitUsd":"100.000000","budgetType":"pooled","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","teamId":"team-1","budgetLimitUsd":"100.000000","budgetType":"BUDGET_TYPE_POOLED","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateTeamBudget(context.Background(), "org1", "team-1", BudgetConfig{BudgetLimitUSD: "100.00", BudgetType: BudgetTypePooled})
+	_, err := client.UpdateTeamBudget(context.Background(), "org1", "team-1", BudgetSettings{BudgetLimitUSD: "100.00", BudgetType: BudgetTypePooled})
 	if err != nil {
 		t.Fatalf("UpdateTeamBudget: %v", err)
 	}
@@ -108,15 +108,15 @@ func TestBudgetWire_ShouldOmitLimitTypeOnTeamPatch(t *testing.T) {
 	if _, ok := m["limitType"]; ok {
 		t.Errorf("limitType must be omitted on team budget PATCHes; body: %s", lastCapture(t, captured).body)
 	}
-	if got := m["budgetType"]; got != wireBudgetTypePooled {
+	if got := m["budgetType"]; got != "BUDGET_TYPE_POOLED" {
 		t.Errorf("budgetType = %v, want pooled", got)
 	}
 }
 
 func TestBudgetWire_ShouldSendBudgetTypeInOrgPatchBody(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","budgetLimitUsd":"10000.000000","budgetType":"pooled","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","budgetLimitUsd":"10000.000000","budgetType":"BUDGET_TYPE_POOLED","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateOrganizationBudget(context.Background(), "org1", BudgetConfig{BudgetLimitUSD: "10000.00", BudgetType: BudgetTypePooled})
+	_, err := client.UpdateOrganizationBudget(context.Background(), "org1", BudgetSettings{BudgetLimitUSD: "10000.00", BudgetType: BudgetTypePooled})
 	if err != nil {
 		t.Fatalf("UpdateOrganizationBudget: %v", err)
 	}
@@ -126,13 +126,13 @@ func TestBudgetWire_ShouldSendBudgetTypeInOrgPatchBody(t *testing.T) {
 		t.Errorf("org budget PATCH path = %s, want it to end with /budget (no query)", cap.path)
 	}
 	m := decoded(t, cap.body)
-	if got := m["budgetType"]; got != wireBudgetTypePooled {
+	if got := m["budgetType"]; got != "BUDGET_TYPE_POOLED" {
 		t.Errorf("budgetType = %v, want pooled in body", got)
 	}
 }
 
 func TestBudgetWire_ShouldSendBudgetTypeAsQueryOnOrgGetAndDelete(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","budgetLimitUsd":"10000.000000","budgetType":"per_user","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","budgetLimitUsd":"10000.000000","budgetType":"BUDGET_TYPE_PER_USER","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
 	if _, err := client.GetOrganizationBudget(context.Background(), "org1", BudgetTypePerUser); err != nil {
 		t.Fatalf("GetOrganizationBudget: %v", err)
@@ -141,7 +141,7 @@ func TestBudgetWire_ShouldSendBudgetTypeAsQueryOnOrgGetAndDelete(t *testing.T) {
 	if cap.method != http.MethodGet {
 		t.Errorf("method = %s, want GET", cap.method)
 	}
-	if !strings.Contains(cap.path, "budgetType=") {
+	if !strings.Contains(cap.path, "budgetType=BUDGET_TYPE_PER_USER") {
 		t.Errorf("org budget GET path = %s, want budgetType query parameter", cap.path)
 	}
 
@@ -152,17 +152,17 @@ func TestBudgetWire_ShouldSendBudgetTypeAsQueryOnOrgGetAndDelete(t *testing.T) {
 	if cap.method != http.MethodDelete {
 		t.Errorf("method = %s, want DELETE", cap.method)
 	}
-	if !strings.Contains(cap.path, "budgetType=") {
+	if !strings.Contains(cap.path, "budgetType=BUDGET_TYPE_PER_USER") {
 		t.Errorf("org budget DELETE path = %s, want budgetType query parameter", cap.path)
 	}
 }
 
 func TestBudgetWire_ShouldSerializeProviderBudgets(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"500.000000","providerBudgets":[{"provider":"openai","limitType":"capped","budgetLimitUsd":"400.000000","usageUsd":"0.000000"}],"totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"500.000000","providerBudgets":[{"provider":"openai","limitType":"PROVIDER_BUDGET_LIMIT_TYPE_CAPPED","budgetLimitUsd":"400.000000","usageUsd":"0.000000"}],"totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetConfig{
+	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetSettings{
 		BudgetLimitUSD: "500.00",
-		ProviderBudgets: []ProviderBudgetEntry{
+		ProviderBudgets: []ProviderBudgetLimit{
 			{Provider: "openai", LimitType: ProviderLimitTypeCapped, BudgetLimitUSD: "400.00"},
 		},
 	})
@@ -179,7 +179,7 @@ func TestBudgetWire_ShouldSerializeProviderBudgets(t *testing.T) {
 	if got := pb["provider"]; got != "openai" {
 		t.Errorf("provider = %v, want openai", got)
 	}
-	if got := pb["limitType"]; got != wireProviderLimitCapped {
+	if got := pb["limitType"]; got != "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED" {
 		t.Errorf("limitType = %v, want capped", got)
 	}
 	if got := pb["budgetLimitUsd"]; got != "400.00" {
@@ -190,7 +190,7 @@ func TestBudgetWire_ShouldSerializeProviderBudgets(t *testing.T) {
 func TestBudgetWire_ShouldOmitEmptyProviderBudgets(t *testing.T) {
 	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"500.000000","totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetConfig{BudgetLimitUSD: "500.00"})
+	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetSettings{BudgetLimitUSD: "500.00"})
 	if err != nil {
 		t.Fatalf("UpdateAPIKeyBudget: %v", err)
 	}
@@ -202,11 +202,11 @@ func TestBudgetWire_ShouldOmitEmptyProviderBudgets(t *testing.T) {
 }
 
 func TestBudgetWire_ShouldUseProviderIDWhenSet(t *testing.T) {
-	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"500.000000","providerBudgets":[{"providerId":"prov-uuid","limitType":"unlimited","usageUsd":"0.000000"}],"totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
+	client, captured := newWireServer(t, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"500.000000","providerBudgets":[{"providerId":"prov-uuid","limitType":"PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED","usageUsd":"0.000000"}],"totalSpendUsd":"0.000000","usagePct":"0.00","exhausted":false}`)
 
-	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetConfig{
+	_, err := client.UpdateAPIKeyBudget(context.Background(), "org1", "key-1", BudgetSettings{
 		BudgetLimitUSD: "500.00",
-		ProviderBudgets: []ProviderBudgetEntry{
+		ProviderBudgets: []ProviderBudgetLimit{
 			{ProviderID: "prov-uuid", LimitType: ProviderLimitTypeUnlimited},
 		},
 	})
@@ -225,5 +225,92 @@ func TestBudgetWire_ShouldUseProviderIDWhenSet(t *testing.T) {
 	}
 	if _, ok := pb["budgetLimitUsd"]; ok {
 		t.Errorf("budgetLimitUsd must be omitted for unlimited provider budgets; body: %s", lastCapture(t, captured).body)
+	}
+}
+
+func TestBudgetClient_RetriesGet(t *testing.T) {
+	attempts := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		w.Header().Set("Content-Type", "application/json")
+		if attempts == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"message":"try again"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"organizationId":"org1","apiKeyId":"key-1","budgetLimitUsd":"100.000000"}`)
+	}))
+	defer srv.Close()
+	client, err := New(srv.URL, "test-key", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.retryBaseDelay = 0
+
+	got, err := client.GetAPIKeyBudget(context.Background(), "org1", "key-1")
+	if err != nil {
+		t.Fatalf("GetAPIKeyBudget: %v", err)
+	}
+	if attempts != 2 || got.BudgetLimitUSD != "100.000000" {
+		t.Fatalf("attempts = %d, result = %+v", attempts, got)
+	}
+}
+
+func TestBudgetClient_DiscardsHTMLErrorBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `<html>proxy-private-details</html>`)
+	}))
+	defer srv.Close()
+	client, err := New(srv.URL, "test-key", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = client.GetAPIKeyBudget(context.Background(), "org1", "key-1")
+	if err == nil || !strings.Contains(err.Error(), "status 403") || !strings.Contains(err.Error(), "Forbidden") {
+		t.Fatalf("error = %v, want status text", err)
+	}
+	if strings.Contains(err.Error(), "html") || strings.Contains(err.Error(), "proxy-private-details") {
+		t.Fatalf("HTML response leaked into error: %v", err)
+	}
+}
+
+func TestBudgetClient_RedactsAPIKeyFromErrors(t *testing.T) {
+	const apiKey = "budget-secret-value"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"message":"rejected `+apiKey+`","fieldViolations":[{"field":"`+apiKey+`","description":"bad `+apiKey+`"}]}`)
+	}))
+	defer srv.Close()
+	client, err := New(srv.URL, apiKey, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = client.GetAPIKeyBudget(context.Background(), "org1", "key-1")
+	if err == nil || strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("API key leaked into error: %v", err)
+	}
+	if !strings.Contains(err.Error(), "[redacted]") {
+		t.Fatalf("error does not show redaction: %v", err)
+	}
+}
+
+func TestBudgetClient_ValidatesEveryPathPart(t *testing.T) {
+	client, captured := newWireServer(t, `{}`)
+	calls := []func() error{
+		func() error { _, err := client.GetAPIKeyBudget(context.Background(), "org/1", "key-1"); return err },
+		func() error { _, err := client.GetUserBudget(context.Background(), "org1", "user/1"); return err },
+		func() error { err := client.DeleteTeamBudget(context.Background(), "org1", "team 1"); return err },
+	}
+	for _, call := range calls {
+		if err := call(); err == nil || !strings.Contains(err.Error(), "contain only letters") {
+			t.Errorf("error = %v, want invalid path error", err)
+		}
+	}
+	if len(*captured) != 0 {
+		t.Fatalf("invalid paths sent %d requests", len(*captured))
 	}
 }

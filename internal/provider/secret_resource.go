@@ -138,7 +138,7 @@ func (r *secretResource) Configure(_ context.Context, req resource.ConfigureRequ
 		return
 	}
 	r.client = data.client
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 }
 
 func (r *secretResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

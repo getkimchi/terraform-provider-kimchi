@@ -8,10 +8,16 @@ import (
 	"strings"
 )
 
-// Budget fake API: models the real API's contract — fixed6 decimal echoes,
-// 404-on-get/delete for missing budgets, upsert on PATCH, and the API's
-// provider-budget validation (XOR provider/provider_id, capped/unlimited
-// only for registered providers, no duplicates).
+const (
+	fakeRegisteredProviderID = "66666666-6666-6666-6666-666666666666"
+	fakeOrganizationTypeBody = "body"
+	fakeUpperCaseAPIKey      = "upper-case-api-key"
+)
+
+type fakeRegisteredProvider struct {
+	organizationID string
+	name           string
+}
 
 type fakeBudget struct {
 	BudgetLimitUSD  string               `json:"budgetLimitUsd"`
@@ -29,8 +35,7 @@ type fakeProviderBudget struct {
 	ProviderName   string `json:"providerName,omitempty"`
 }
 
-// fixed6 renders a decimal string with exactly six fractional digits,
-// mirroring the real API's decimal.StringFixed(6) echo.
+// fixed6 renders a decimal string with exactly six fractional digits.
 func fixed6(s string) string {
 	if s == "" {
 		return "0.000000"
@@ -43,22 +48,19 @@ func fixed6(s string) string {
 	return f.Text('f', 6)
 }
 
-// serveBudgets handles all budget endpoints. The URL is one of:
-//
-//	.../{org}/api-keys/{keyId}/budget
-//	.../{org}/users/{userId}/budget
-//	.../{org}/teams/{teamId}/budget
-//	.../{org}/budget[?budgetType=...]
-//
-// The ownerKey uniquely identifies the budget within the org: the API key
-// ID, user ID, team ID, or the budget type for org budgets.
+func fakeBudgetError(w http.ResponseWriter, status int, message string) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"message":         message,
+		"fieldViolations": []map[string]string{{"field": "budget", "description": message}},
+	})
+}
+
 func (f *fakeAPI) serveBudgets(w http.ResponseWriter, r *http.Request, ownerKey string) {
-	if ownerKey == "" {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = fmt.Fprint(w, `{"message":"missing budget owner"}`)
+	if strings.HasSuffix(ownerKey, "/"+fakeUpperCaseAPIKey) {
+		fakeBudgetError(w, http.StatusNotFound, "budget not found")
 		return
 	}
-
 	if f.budgets == nil {
 		f.budgets = make(map[string]*fakeBudget)
 	}
@@ -67,36 +69,56 @@ func (f *fakeAPI) serveBudgets(w http.ResponseWriter, r *http.Request, ownerKey 
 	case http.MethodPatch:
 		var in fakeBudget
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, `{"message":"invalid JSON body: %s"}`, err.Error())
+			fakeBudgetError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 			return
+		}
+		if strings.HasSuffix(ownerKey, "/organization/"+fakeOrganizationTypeBody) {
+			if in.BudgetType != "BUDGET_TYPE_PER_USER" && in.BudgetType != "BUDGET_TYPE_POOLED" {
+				fakeBudgetError(w, http.StatusBadRequest, "organization budgetType is required")
+				return
+			}
+			ownerKey = strings.TrimSuffix(ownerKey, fakeOrganizationTypeBody) + in.BudgetType
 		}
 		if msg := validateFakeBudget(&in); msg != "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, `{"message":%q, "fieldViolations":[{"field":"budget","description":%q}]}`, msg, msg)
+			fakeBudgetError(w, http.StatusBadRequest, msg)
 			return
 		}
-		stored := f.budgets[ownerKey]
-		if stored == nil {
-			stored = &fakeBudget{}
-			f.budgets[ownerKey] = stored
+		if strings.Contains(ownerKey, "/team/") {
+			if in.LimitType != "" {
+				fakeBudgetError(w, http.StatusBadRequest, "limitType is not accepted on team budgets")
+				return
+			}
+			if in.BudgetType == "" {
+				in.BudgetType = "BUDGET_TYPE_PER_USER"
+			}
 		}
+		if strings.Contains(ownerKey, "/user/") && in.LimitType == "BUDGET_LIMIT_TYPE_CAPPED" {
+			if value, ok := new(big.Rat).SetString(in.BudgetLimitUSD); ok && value.Sign() == 0 {
+				in.LimitType = "BUDGET_LIMIT_TYPE_UNLIMITED"
+			}
+		}
+		entries, msg := f.filterFakeProviderBudgets(in.ProviderBudgets, extractOrgFromPath(r.URL.Path))
+		if msg != "" {
+			fakeBudgetError(w, http.StatusBadRequest, msg)
+			return
+		}
+		in.ProviderBudgets = entries
+		stored := &fakeBudget{}
 		*stored = in
+		f.budgets[ownerKey] = stored
 		writeFakeBudgetJSON(w, http.StatusOK, r, *stored)
 
 	case http.MethodGet:
 		stored, ok := f.budgets[ownerKey]
 		if !ok {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = fmt.Fprint(w, `{"message":"budget not found"}`)
+			fakeBudgetError(w, http.StatusNotFound, "budget not found")
 			return
 		}
 		writeFakeBudgetJSON(w, http.StatusOK, r, *stored)
 
 	case http.MethodDelete:
 		if _, ok := f.budgets[ownerKey]; !ok {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = fmt.Fprint(w, `{"message":"budget not found"}`)
+			fakeBudgetError(w, http.StatusNotFound, "budget not found")
 			return
 		}
 		delete(f.budgets, ownerKey)
@@ -121,6 +143,9 @@ func validateFakeBudget(b *fakeBudget) string {
 		if p.Provider != "" && p.ProviderID != "" {
 			return fmt.Sprintf("provider_budgets[%d] sets both provider and provider_id", i)
 		}
+		if p.Provider == "" && p.ProviderID == "" {
+			return fmt.Sprintf("provider_budgets[%d] needs a provider or provider_id", i)
+		}
 		if p.ProviderID != "" {
 			if p.LimitType != "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED" && p.LimitType != "PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED" {
 				return fmt.Sprintf("provider_budgets[%d] with a provider_id must be capped or unlimited", i)
@@ -140,11 +165,32 @@ func validateFakeBudget(b *fakeBudget) string {
 	return ""
 }
 
+func (f *fakeAPI) filterFakeProviderBudgets(entries []fakeProviderBudget, orgID string) ([]fakeProviderBudget, string) {
+	kept := make([]fakeProviderBudget, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Provider != "" && !f.budgetConnectedProviders[entry.Provider] {
+			continue
+		}
+		if entry.ProviderID != "" {
+			registered, ok := f.budgetRegisteredProviders[strings.ToLower(entry.ProviderID)]
+			if !ok {
+				continue
+			}
+			if registered.organizationID != orgID {
+				return nil, fmt.Sprintf("provider_id %s belongs to another organization", entry.ProviderID)
+			}
+			entry.ProviderID = strings.ToLower(entry.ProviderID)
+			entry.ProviderName = registered.name
+		}
+		kept = append(kept, entry)
+	}
+	return kept, ""
+}
+
 func writeFakeBudgetJSON(w http.ResponseWriter, status int, r *http.Request, b fakeBudget) {
 	w.WriteHeader(status)
-	orgID := extractOrgFromPath(r.URL.Path)
 	resp := map[string]interface{}{
-		"organizationId": orgID,
+		"organizationId": extractOrgFromPath(r.URL.Path),
 		"budgetLimitUsd": fixed6(b.BudgetLimitUSD),
 		"totalSpendUsd":  "0.000000",
 		"usagePct":       "0.00",
@@ -159,12 +205,21 @@ func writeFakeBudgetJSON(w http.ResponseWriter, status int, r *http.Request, b f
 	if len(b.ProviderBudgets) > 0 {
 		entries := make([]map[string]interface{}, len(b.ProviderBudgets))
 		for i, p := range b.ProviderBudgets {
-			entries[i] = map[string]interface{}{
-				"provider":       p.Provider,
-				"providerId":     p.ProviderID,
+			entry := map[string]interface{}{
 				"limitType":      p.LimitType,
 				"budgetLimitUsd": fixed6(p.BudgetLimitUSD),
+				"usageUsd":       "0.000000",
 			}
+			if p.Provider != "" {
+				entry["provider"] = p.Provider
+			}
+			if p.ProviderID != "" {
+				entry["providerId"] = p.ProviderID
+			}
+			if p.ProviderName != "" {
+				entry["providerName"] = p.ProviderName
+			}
+			entries[i] = entry
 		}
 		resp["providerBudgets"] = entries
 	}
@@ -176,60 +231,50 @@ func extractOrgFromPath(path string) string {
 	if !strings.HasPrefix(path, base) {
 		return ""
 	}
-	rest := strings.TrimPrefix(path, base)
-	parts := strings.SplitN(rest, "/", 2)
-	if len(parts) > 0 {
-		return parts[0]
-	}
-	return ""
+	parts := strings.SplitN(strings.TrimPrefix(path, base), "/", 2)
+	return parts[0]
 }
 
-// budgetOwnerKey extracts the budget owner key from the path, or returns
-// "" if this is not a budget path. Supported patterns:
-//
-//	.../api-keys/{keyId}/budget  -> keyId
-//	.../users/{userId}/budget    -> userId
-//	.../teams/{teamId}/budget    -> teamId
-//	.../budget                   -> budgetType (from query or body)
+// budgetOwnerKey includes the organization and owner kind so unrelated
+// owners cannot share a fake budget. Organization PATCH types are completed
+// after decoding the body in serveBudgets.
 func budgetOwnerKey(r *http.Request) string {
 	path := r.URL.Path
-	if !strings.Contains(path, "/budget") {
+	if !strings.HasSuffix(path, "/budget") {
 		return ""
 	}
-
-	// Extract the segment before "budget"
-	// e.g. /ai-optimizer/v1beta/organizations/{org}/api-keys/{keyId}/budget
+	orgID := extractOrgFromPath(path)
+	if orgID == "" {
+		return ""
+	}
 	segs := strings.Split(strings.Trim(path, "/"), "/")
 	if len(segs) < 2 {
 		return ""
 	}
-	last := segs[len(segs)-1]
-	if last != "budget" {
+	relative := strings.TrimPrefix(path, "/ai-optimizer/v1beta/organizations/"+orgID+"/")
+	if relative == "budget" {
+		budgetType := r.URL.Query().Get("budgetType")
+		if budgetType == "" && r.Method == http.MethodPatch {
+			budgetType = fakeOrganizationTypeBody
+		}
+		return orgID + "/organization/" + budgetType
+	}
+	owner := segs[len(segs)-2]
+	if len(segs) < 3 {
 		return ""
 	}
-
-	if len(segs) >= 2 {
-		owner := segs[len(segs)-2]
-		// Check if the second-to-last is a known resource type (meaning
-		// this is an org-level budget, not a keyed budget)
-		if owner == "budget" {
-			// Org budget: /budget — the key is the budgetType
-			bt := r.URL.Query().Get("budgetType")
-			if bt == "" && r.Method == http.MethodPatch {
-				var body map[string]interface{}
-				if err := json.NewDecoder(r.Body).Decode(&body); err == nil {
-					if v, ok := body["budgetType"].(string); ok {
-						bt = v
-					}
-				}
-			}
-			if bt == "" {
-				bt = "BUDGET_TYPE_POOLED"
-			}
-			return bt
+	kind := segs[len(segs)-3]
+	switch kind {
+	case "api-keys":
+		if owner != strings.ToLower(owner) {
+			return orgID + "/" + fakeUpperCaseAPIKey
 		}
-		// Keyed budget: the segment before "budget" is the owner ID
-		return owner
+		return orgID + "/api-key/" + owner
+	case "users":
+		return orgID + "/user/" + strings.ToLower(owner)
+	case "teams":
+		return orgID + "/team/" + strings.ToLower(owner)
+	default:
+		return ""
 	}
-	return ""
 }

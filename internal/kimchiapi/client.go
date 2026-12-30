@@ -130,8 +130,10 @@ func (c *Client) ListOrganizations(ctx context.Context) ([]Organization, error) 
 	return sorted, nil
 }
 
-// ResolveOrganization returns configured when non-empty. Otherwise it asks the
-// API which organizations the key can see and requires exactly one answer.
+// ResolveOrganization returns configured when non-empty. Otherwise it asks
+// the API which organizations the key can see and requires exactly one answer.
+// When the key sees none or several, it returns an OrganizationSelectionError
+// whose text explains what to set.
 func (c *Client) ResolveOrganization(ctx context.Context, configured string) (string, error) {
 	if configured != "" {
 		if err := ValidateID("organization id", configured); err != nil {
@@ -140,34 +142,32 @@ func (c *Client) ResolveOrganization(ctx context.Context, configured string) (st
 		return configured, nil
 	}
 
-	var payload struct {
-		Organizations []Organization `json:"organizations"`
-	}
-	if err := c.getJSON(ctx, c.baseURL+"/v1/organizations", &payload); err != nil {
+	organizations, err := c.ListOrganizations(ctx)
+	if err != nil {
 		return "", err
 	}
 
-	for _, organization := range payload.Organizations {
+	for _, organization := range organizations {
 		if err := ValidateID("organization id", organization.ID); err != nil {
 			return "", err
 		}
 	}
 
-	switch len(payload.Organizations) {
+	switch len(organizations) {
 	case 0:
-		return "", errors.New("the API key is not associated with any organization; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID")
+		return "", &OrganizationSelectionError{Detail: "the API key is not associated with any organization; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID"}
 	case 1:
-		return payload.Organizations[0].ID, nil
+		return organizations[0].ID, nil
 	default:
-		sort.Slice(payload.Organizations, func(i, j int) bool {
-			if payload.Organizations[i].Name == payload.Organizations[j].Name {
-				return payload.Organizations[i].ID < payload.Organizations[j].ID
+		sort.Slice(organizations, func(i, j int) bool {
+			if organizations[i].Name == organizations[j].Name {
+				return organizations[i].ID < organizations[j].ID
 			}
-			return payload.Organizations[i].Name < payload.Organizations[j].Name
+			return organizations[i].Name < organizations[j].Name
 		})
-		listed := min(len(payload.Organizations), maxOrganizationsInError)
+		listed := min(len(organizations), maxOrganizationsInError)
 		parts := make([]string, 0, listed)
-		for _, org := range payload.Organizations[:listed] {
+		for _, org := range organizations[:listed] {
 			if org.Name == "" {
 				parts = append(parts, org.ID)
 			} else {
@@ -175,12 +175,22 @@ func (c *Client) ResolveOrganization(ctx context.Context, configured string) (st
 			}
 		}
 		detail := "the API key can access multiple organizations; set organization_id in the provider configuration or KIMCHI_ORGANIZATION_ID to choose one:\n" + strings.Join(parts, "\n")
-		if len(payload.Organizations) > listed {
-			detail += fmt.Sprintf("\nand %d more", len(payload.Organizations)-listed)
+		if len(organizations) > listed {
+			detail += fmt.Sprintf("\nand %d more", len(organizations)-listed)
 		}
-		return "", errors.New(detail)
+		return "", &OrganizationSelectionError{Detail: detail}
 	}
 }
+
+// OrganizationSelectionError reports that the API key does not resolve to a
+// single organization without an explicit choice: it sees none, or it sees
+// several and none was chosen. Callers that can work without an organization
+// use the text to explain the situation to the user.
+type OrganizationSelectionError struct {
+	Detail string
+}
+
+func (e *OrganizationSelectionError) Error() string { return e.Detail }
 
 func (c *Client) CreateWorkspaceTemplate(ctx context.Context, organizationID string, template WorkspaceTemplate) (*WorkspaceTemplate, error) {
 	if err := ValidateID("organization id", organizationID); err != nil {
@@ -442,16 +452,21 @@ func redirectError(status int) error {
 func (c *Client) apiError(status int, body []byte) error {
 	apiErr := &APIError{StatusCode: status}
 
-	// The API puts message and fieldViolations at the top level, not in the documented nested error.
-	var payload struct {
-		Message         string           `json:"message"`
-		FieldViolations []FieldViolation `json:"fieldViolations"`
-	}
-	if err := json.Unmarshal(body, &payload); err == nil {
-		apiErr.Message = payload.Message
-		apiErr.FieldViolations = payload.FieldViolations
+	if strings.HasPrefix(strings.TrimSpace(string(body)), "<") {
+		// Proxy and load-balancer HTML pages are not useful API diagnostics.
+		apiErr.Message = http.StatusText(status)
 	} else {
-		apiErr.Message = strings.TrimSpace(string(body))
+		// The API puts message and fieldViolations at the top level, not in the documented nested error.
+		var payload struct {
+			Message         string           `json:"message"`
+			FieldViolations []FieldViolation `json:"fieldViolations"`
+		}
+		if err := json.Unmarshal(body, &payload); err == nil {
+			apiErr.Message = payload.Message
+			apiErr.FieldViolations = payload.FieldViolations
+		} else {
+			apiErr.Message = strings.TrimSpace(string(body))
+		}
 	}
 
 	if apiErr.Message == "" {

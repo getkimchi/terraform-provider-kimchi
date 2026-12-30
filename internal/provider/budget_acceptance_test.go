@@ -12,7 +12,7 @@ import (
 
 const budgetTestOrgID = "org1"
 const budgetTestAPIKeyID = "44444444-4444-4444-4444-444444444444"
-const budgetTestUserID = "terraform-test@example.com"
+const budgetTestUserID = "77777777-7777-7777-7777-777777777777"
 const budgetTestTeamID = "55555555-5555-5555-5555-555555555555"
 
 // fakeAPIURL points at the fake API of the currently running budget test.
@@ -327,7 +327,7 @@ resource "kimchi_team_budget" "test" {
   team_id          = "not-a-uuid"
   budget_limit_usd = "100"
 }`,
-			"must be a UUID",
+			"UUID in lower case",
 		},
 	}
 	for _, tc := range cases {

@@ -99,7 +99,7 @@ func (r *memberResource) Configure(_ context.Context, req resource.ConfigureRequ
 		resp.Diagnostics.AddError("Unexpected provider data", fmt.Sprintf("Expected *providerData, got %T. This is a bug in the provider.", req.ProviderData))
 		return
 	}
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 	r.directory = data.members
 }
 

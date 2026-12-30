@@ -13,9 +13,9 @@ variable "api_key_id" {
 }
 
 variable "user_id" {
-  description = "User ID for the budget."
+  description = "Lower-case user UUID for the budget."
   type        = string
-  default     = "terraform-test@example.com"
+  default     = "77777777-7777-7777-7777-777777777777"
 }
 
 variable "team_id" {

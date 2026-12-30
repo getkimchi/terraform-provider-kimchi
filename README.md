@@ -1,6 +1,5 @@
-# Terraform provider for Kimchi
+# Terraform provider for Kimchi (early prototype)
 
-This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
 workspace templates, workspaces, organization-wide workspace settings, secrets,
 connections to image registries, people in an organization, and budgets. A
@@ -493,6 +492,92 @@ the plan is empty when the configured role already counts for that person.
 
 See `examples/people` for a complete example and its Terraform tests.
 
+## Budgets
+
+Four resources manage monthly spend limits: one per API key, one per user,
+one per team and one for the whole organization. A limit is an amount in USD,
+written as text with at most six decimals, and counts for the current month.
+
+```hcl
+resource "kimchi_api_key_budget" "ci" {
+  api_key_id       = "44444444-4444-4444-4444-444444444444"
+  budget_limit_usd = "100.00"
+}
+```
+
+```hcl
+resource "kimchi_user_budget" "ana" {
+  user_id          = kimchi_member.ana.user_id
+  limit_type       = "capped"
+  budget_limit_usd = "500.00"
+}
+```
+
+```hcl
+resource "kimchi_team_budget" "platform" {
+  team_id          = "55555555-5555-5555-5555-555555555555"
+  budget_type      = "pooled"
+  budget_limit_usd = "1000.00"
+}
+```
+
+```hcl
+resource "kimchi_organization_budget" "pooled" {
+  budget_type      = "pooled"
+  budget_limit_usd = "10000.00"
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `api_key_id` | required string (`kimchi_api_key_budget`) | The API key whose spend the budget limits. |
+| `user_id` | required string (`kimchi_user_budget`) | The user's ID, a UUID, not the email. `kimchi_member` has it as `user_id` once the person has joined. |
+| `team_id` | required string (`kimchi_team_budget`) | The team whose spend the budget limits. |
+| `budget_type` | string (team, organization) | `per_user` or `pooled`. Required for the organization, which has one budget per type. On a team, not set means `per_user` for a new budget and the current type for an existing one. |
+| `limit_type` | optional string (user) | `capped` (default), `unlimited` or `inherit`. |
+| `budget_limit_usd` | string | Monthly limit in USD. Required, except for a user budget that is `unlimited` or `inherit`. |
+| `provider_budgets` | optional list | Limits for single providers: set either `provider` (for example `"openai"`) or `provider_id`, with `limit_type` `capped`, `unlimited` or `disabled`. |
+| `organization_id` | optional string | Defaults to the provider's organization. |
+| `id` | computed string | The budget owner: the API key, user or team ID, or the budget type for the organization. |
+| `total_spend_usd`, `usage_pct`, `exhausted` | computed | Spend status for the current month. |
+| `resolved_budget_limit_usd`, `resolved_budget_type` | computed string (user) | The effective limit when it is inherited. |
+
+In plain words: a limit of `0` means no limit, it does not stop spending; a
+user budget uses `limit_type = "unlimited"` instead. `provider_budgets` caps
+single providers on top of the total; the provider must be connected to the
+organization, otherwise apply reports which limit was not saved. Removing a
+block removes the limit.
+
+A budget that already exists is not replaced: apply stops and shows the
+import command. Import by ID (the owner's ID, or `per_user` / `pooled` for the
+organization; put `ORGANIZATION_ID/` in front when the budget is in another
+organization than the provider's) or by identity (Terraform 1.12 or later).
+
+See `examples/budget` for a complete example and its Terraform tests.
+
+## Data source `kimchi_organizations`
+
+Lists the organizations that the API key can access, ordered by ID. It also
+works when the key can see several organizations and none is chosen, so it can
+be used to find the ID. When `organization_id` of the provider is used by a
+resource, it must be known at plan time, so set the ID in the provider block of
+a later run, not from this data source in the same run.
+
+```hcl
+data "kimchi_organizations" "all" {}
+
+output "organization_ids_by_name" {
+  value = [for org in data.kimchi_organizations.all.organizations : org.id if org.name == "My organization"]
+}
+```
+
+Names are not unique: the API key can see several organizations with the same
+name, so the list can hold more than one ID.
+
+| Attribute | Type | Description |
+|---|---|---|
+| `organizations` | computed list | One `id` (UUID) and `name` per accessible organization, ordered by ID. |
+
 ## Resource `kimchi_workspace`
 
 ```hcl
@@ -696,6 +781,7 @@ make test      # unit tests: conversion, validation, errors, retry
 make testacc   # acceptance tests with the real Terraform binary
 make lint      # go vet, gofmt check and golangci-lint
 make generate  # regenerate the API client from the published API description
+make docs      # regenerate docs/ from the provider schemas and examples
 ```
 
 `make generate` downloads the two published API descriptions that the clients
@@ -703,6 +789,10 @@ are generated from (`https://api.cast.ai/spec/ai-optimizer/openapi.yaml` and
 `https://api.cast.ai/v1/spec/openapi.json`) and needs network access. Unused
 operations are left out of the generated clients. A weekly workflow regenerates
 the clients and fails when a published description changes them.
+
+`make docs` runs tfplugindocs and rewrites `docs/` from the provider schemas,
+the examples and `templates/index.md`. Commit the result when a schema or an
+example changes; a workflow fails when `docs/` is not up to date.
 
 `make testacc` runs `terraform-plugin-testing` and the examples' Terraform
 tests against an in-process fake Kimchi API (`httptest`). It needs no internet
@@ -724,6 +814,12 @@ The acceptance tests cover empty API fields, secret and registry updates,
 values that never show up, drift, import, replacement, custom images, network
 removal, ended workspaces, restart rules, deletion, error messages, and
 readiness.
+
+A few budget tests talk to the real Kimchi API. Set `KIMCHI_LIVE_TESTS=1`
+together with `KIMCHI_API_KEY` and `KIMCHI_LIVE_ORGANIZATION_ID` to run them,
+and optionally `KIMCHI_LIVE_API_KEY_ID` to also test the budget of that API
+key. They change real budgets in that organization and stop when a budget is
+already there. Without these variables they skip.
 
 ### Test with Terraform
 
@@ -776,6 +872,8 @@ interrupted, delete anything with those test names in the Kimchi console.
 - `examples/image` – an image registry, a template with an image, and their Terraform tests
 - `examples/settings` – organization workspace settings and their Terraform tests
 - `examples/people` – organization members and their Terraform tests
+- `examples/budget` – the four budget resources and their Terraform tests
+- `examples/organizations` – the organizations data source and its Terraform tests
 
 ## License
 

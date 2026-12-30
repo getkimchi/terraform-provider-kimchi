@@ -145,7 +145,7 @@ func (r *workspaceResource) Configure(_ context.Context, req resource.ConfigureR
 		return
 	}
 	r.client = data.client
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 }
 
 func (r *workspaceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

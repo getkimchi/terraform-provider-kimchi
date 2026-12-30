@@ -17,9 +17,11 @@ A container registry that workspace templates can take their image from.
 
 ### Required
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `host` (String) Registry host without a scheme or path, such as registry.example.com or docker.io. Another host replaces the connection.
 - `name` (String) Unique name shown in the Kimchi console.
-- `token` (String, Sensitive) Registry token. It is never stored in plans or state.
+- `token` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Registry token. It is never stored in plans or state.
 - `username` (String) User name used to log in to the registry.
 
 ### Read-Only

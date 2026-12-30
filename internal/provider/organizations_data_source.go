@@ -39,7 +39,9 @@ func (d *organizationsDataSource) Metadata(_ context.Context, req datasource.Met
 func (d *organizationsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Lists all organizations accessible with the configured API key. " +
-			"Use the IDs to set `organization_id` on the provider or to reference budgets and other org-scoped resources.",
+			"Use the IDs to set `organization_id` on the provider or to reference budgets and other org-scoped resources. " +
+			"The data source also works when the key can see several organizations and none is chosen. " +
+			"When `organization_id` of the provider is set, it must be known at plan time.",
 		Attributes: map[string]schema.Attribute{
 			"organizations": schema.ListNestedAttribute{
 				MarkdownDescription: "Accessible organizations, ordered by ID.",

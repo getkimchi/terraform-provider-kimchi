@@ -17,10 +17,12 @@ A value Kimchi adds to outgoing requests to one host. Workspaces only see a plac
 
 ### Required
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `available_to` (String) Who may use the secret: organization or me.
 - `host` (String) Host name that receives the secret, such as api.example.com or *.example.com.
 - `name` (String) Name shown in the Kimchi console. It is stored exactly as written and need not be unique.
-- `value` (String, Sensitive) Secret value. It is never stored in plans or state.
+- `value` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Secret value. It is never stored in plans or state.
 
 ### Optional
 
