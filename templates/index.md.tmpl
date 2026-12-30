@@ -1,0 +1,54 @@
+---
+subcategory: ""
+page_title: "Kimchi Provider"
+description: |-
+  The Kimchi provider manages workspace templates, workspaces, organization-wide workspace settings, secrets, image registries, organization members and budgets.
+---
+
+# Kimchi Provider
+
+The Kimchi provider manages [Kimchi](https://kimchi.dev) with Terraform:
+workspace templates, workspaces, organization-wide workspace settings, secrets,
+image registries, organization members and budgets. The `kimchi_organizations`
+data source lists the organizations that the API key can access.
+
+Use the navigation to the left to read about the resources and the data source.
+
+## Example Usage
+
+{{ if .HasExamples -}}
+{{- range .ExampleFiles -}}
+{{ tffile . }}
+{{- end }}
+{{- end }}
+
+## Signing in
+
+Put the API key in the `KIMCHI_API_KEY` environment variable. When the key can
+see several organizations, also set the organization, either in the
+`KIMCHI_ORGANIZATION_ID` environment variable or as `organization_id` in the
+provider block. The API address for the EU goes into `KIMCHI_API_URL`
+(`https://api.eu.cast.ai`); without it Terraform uses the default address.
+
+```sh
+export KIMCHI_API_KEY=your-api-key
+# Needed only when the key can see several organizations:
+export KIMCHI_ORGANIZATION_ID=11111111-1111-1111-1111-111111111111
+```
+
+Never write the API key into `.tf` files. Terraform copies configuration into
+saved plan files, so the key could reach anyone who can read them.
+
+## Terraform versions
+
+Terraform 1.6 or later is needed. The `kimchi_secret` and
+`kimchi_image_registry` resources need Terraform 1.11 or later.
+
+## Versions 0.x
+
+This is an early release. It works and it is tested, but attributes may still
+change between minor versions. Read the release notes before upgrading.
+
+## Provider Configuration
+
+{{ .SchemaMarkdown | trimspace }}

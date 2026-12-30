@@ -157,7 +157,7 @@ func (r *workspaceTemplateResource) Schema(ctx context.Context, _ resource.Schem
 			},
 			"image_user": templateImageUserSchema(),
 			"image_status": schema.StringAttribute{
-				Description: "READY, IMPORTING or FAILED. Null without an image.",
+				Description: "Preparation status of the image: READY, IMPORTING or FAILED. Null without an image.",
 				Computed:    true,
 			},
 			"timeouts": timeouts.Attributes(ctx, timeouts.Opts{Create: true, Update: true}),

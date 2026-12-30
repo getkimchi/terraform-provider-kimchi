@@ -231,7 +231,7 @@ func (r *userBudgetResource) Schema(_ context.Context, _ resource.SchemaRequest,
 		Computed:    true,
 	}
 	attrs["resolved_budget_type"] = schema.StringAttribute{
-		Description: "How an inherited limit was resolved.",
+		Description: "Where an inherited limit comes from: the user, a team budget or the organization.",
 		Computed:    true,
 	}
 	resp.Schema = schema.Schema{Description: "Manages the spend budget of one user.", Attributes: attrs}
@@ -593,7 +593,7 @@ func (r *organizationBudgetResource) ImportState(ctx context.Context, req resour
 func commonBudgetAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"id": schema.StringAttribute{
-			Description:   "Budget identifier: the owner key.",
+			Description:   "ID of the budget owner: the API key, user or team ID, or the budget type for the organization.",
 			Computed:      true,
 			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},

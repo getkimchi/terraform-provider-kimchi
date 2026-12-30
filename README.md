@@ -1,4 +1,4 @@
-# Terraform provider for Kimchi (early prototype)
+# Terraform provider for Kimchi
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
 workspace templates, workspaces, organization-wide workspace settings, secrets,
@@ -11,7 +11,9 @@ spend limit (per API key, user, team or organization). The
 `kimchi_organizations` data source lists the organizations the API key can
 access.
 
-**Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
+**Status: early release (0.x).** The provider works and it is tested, but
+attributes may still change between minor versions. Read the release notes
+before upgrading. `kimchi_workspace_template`, `kimchi_workspace`,
 `kimchi_workspace_settings`, `kimchi_secret`, `kimchi_image_registry`,
 `kimchi_member`, `kimchi_api_key_budget`, `kimchi_user_budget`,
 `kimchi_team_budget` and `kimchi_organization_budget` are implemented, as is
@@ -21,6 +23,45 @@ Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
 `terraform destroy` removes the resources managed by that configuration.
 
+## Install
+
+Declare the provider in your configuration:
+
+```hcl
+terraform {
+  required_providers {
+    kimchi = {
+      source  = "getkimchi/kimchi"
+      version = "~> 0.1"
+    }
+  }
+}
+```
+
+Then run:
+
+```sh
+terraform init
+```
+
+Terraform downloads the provider from the Terraform Registry. Set the API key
+and, when the key can see several organizations, the organization ID:
+
+```sh
+export KIMCHI_API_KEY=your-api-key
+export KIMCHI_ORGANIZATION_ID=your-organization-id
+```
+
+The EU API address is selected with `KIMCHI_API_URL`
+(`https://api.eu.cast.ai`). Then check what Terraform would do:
+
+```sh
+terraform plan
+```
+
+The reference documentation for every resource and data source lives at
+[registry.terraform.io/providers/getkimchi/kimchi/latest/docs](https://registry.terraform.io/providers/getkimchi/kimchi/latest/docs).
+
 ## Requirements
 
 - Go 1.26.0 or later (to build)
@@ -28,81 +69,6 @@ Terraform compares your configuration with the resources that exist.
   1.11 or later (tested with 1.6.6, 1.9.8, 1.11.4 and 1.17.3)
 - A Kimchi API key for real use; tests with the fake API need no credentials
   and do not contact Kimchi
-
-## Build
-
-```sh
-make build
-```
-
-This produces `terraform-provider-kimchi` in the repository root. The version
-reported to the API in the `User-Agent` header defaults to `dev`; override it
-with `make build VERSION=0.1.0`. Run `./terraform-provider-kimchi -debug` to
-start the provider in debug mode.
-
-## Try it locally (dev overrides)
-
-Do **not** edit `~/.terraformrc`. Point Terraform at a temporary CLI config
-with `TF_CLI_CONFIG_FILE` instead.
-
-1. Build the provider:
-
-   ```sh
-   make build
-   ```
-
-2. Create a CLI config file, for example `dev.tfrc` in this repository root
-   (this file is ignored by Git). Use an absolute path to the directory
-   containing the binary:
-
-   ```hcl
-   provider_installation {
-     dev_overrides {
-       "getkimchi/kimchi" = "/absolute/path/to/this/repository"
-     }
-     direct {}
-   }
-   ```
-
-3. Export the CLI config and your credentials:
-
-   ```sh
-   export TF_CLI_CONFIG_FILE=$PWD/dev.tfrc
-   export KIMCHI_API_KEY=your-api-key
-   # Optional when the key can see exactly one organization:
-   export KIMCHI_ORGANIZATION_ID=your-organization-id
-   ```
-
-4. Run Terraform from the workspace example directory:
-
-   ```sh
-   cd examples/workspace
-   terraform plan
-   terraform apply
-   ```
-
-   This creates a template and starts a real workspace. A running workspace
-   can cost money. Terraform prints a warning that the provider is a dev
-   override; that is expected. `terraform init` does not need to download
-   anything in this mode.
-
-5. Remove the example when you are done:
-
-   ```sh
-   terraform destroy
-   ```
-
-   This deletes the template and archives the workspace. To delete the
-   workspace and its files for good, apply the permanent-delete setting before
-   destroying. The workspace example has a variable for it:
-
-   ```sh
-   terraform apply -var='delete_permanently=true'
-   terraform destroy -var='delete_permanently=true'
-   ```
-
-   Destroy reads the setting saved by the last apply. Use
-   `examples/template` instead to try only a template.
 
 ## Provider configuration
 
@@ -774,6 +740,83 @@ terraform import kimchi_secret.api <secret-id>
 
 See `examples/secret` for a complete example and its Terraform tests.
 
+## Development
+
+### Build
+
+```sh
+make build
+```
+
+This produces `terraform-provider-kimchi` in the repository root. The version
+reported to the API in the `User-Agent` header defaults to `dev`; override it
+with `make build VERSION=0.1.0`. Run `./terraform-provider-kimchi -debug` to
+start the provider in debug mode.
+
+### Try it locally (dev overrides)
+
+Do **not** edit `~/.terraformrc`. Point Terraform at a temporary CLI config
+with `TF_CLI_CONFIG_FILE` instead.
+
+1. Build the provider:
+
+   ```sh
+   make build
+   ```
+
+2. Create a CLI config file, for example `dev.tfrc` in this repository root
+   (this file is ignored by Git). Use an absolute path to the directory
+   containing the binary:
+
+   ```hcl
+   provider_installation {
+     dev_overrides {
+       "getkimchi/kimchi" = "/absolute/path/to/this/repository"
+     }
+     direct {}
+   }
+   ```
+
+3. Export the CLI config and your credentials:
+
+   ```sh
+   export TF_CLI_CONFIG_FILE=$PWD/dev.tfrc
+   export KIMCHI_API_KEY=your-api-key
+   # Optional when the key can see exactly one organization:
+   export KIMCHI_ORGANIZATION_ID=your-organization-id
+   ```
+
+4. Run Terraform from the workspace example directory:
+
+   ```sh
+   cd examples/workspace
+   terraform plan
+   terraform apply
+   ```
+
+   This creates a template and starts a real workspace. A running workspace
+   can cost money. Terraform prints a warning that the provider is a dev
+   override; that is expected. `terraform init` does not need to download
+   anything in this mode.
+
+5. Remove the example when you are done:
+
+   ```sh
+   terraform destroy
+   ```
+
+   This deletes the template and archives the workspace. To delete the
+   workspace and its files for good, apply the permanent-delete setting before
+   destroying. The workspace example has a variable for it:
+
+   ```sh
+   terraform apply -var='delete_permanently=true'
+   terraform destroy -var='delete_permanently=true'
+   ```
+
+   Destroy reads the setting saved by the last apply. Use
+   `examples/template` instead to try only a template.
+
 ## Tests
 
 ```sh
@@ -874,6 +917,11 @@ interrupted, delete anything with those test names in the Kimchi console.
 - `examples/people` – organization members and their Terraform tests
 - `examples/budget` – the four budget resources and their Terraform tests
 - `examples/organizations` – the organizations data source and its Terraform tests
+- `examples/provider` – the provider example shown on the documentation start page
+- `examples/resources` – one example (and import command) per resource, shown on
+  its documentation page
+- `examples/data-sources/kimchi_organizations` – the data source example shown on
+  its documentation page
 
 ## License
 

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"testing"
 )
 
@@ -34,6 +35,11 @@ func TestAccExamples(t *testing.T) {
 			continue
 		}
 		name := entry.Name()
+		// Single-page examples for the registry documentation; they have no
+		// Terraform tests of their own. TestAccExampleFiles validates them.
+		if name == "resources" || name == "data-sources" || name == "provider" {
+			continue
+		}
 		t.Run(name, func(t *testing.T) {
 			exampleDir := filepath.Join(temporaryRoot, name)
 			source := filepath.Join(examplesRoot, name)
@@ -83,5 +89,70 @@ func TestAccExamples(t *testing.T) {
 	settings := fake.getWorkspaceSettings()
 	if settings.ArchiveRetention != fakeWorkspaceSettingsDefaultRetention || !settings.TemplateArchiveRetentionEnabled {
 		t.Errorf("fake API workspace settings after the example tests = %#v, want platform defaults", settings)
+	}
+}
+
+// TestAccExampleFiles validates every example module under
+// examples/resources, examples/data-sources and examples/provider with the
+// same Terraform CLI and dev-override setup as TestAccExamples. These files
+// end up in the registry documentation, so they must keep passing
+// `terraform validate`.
+func TestAccExampleFiles(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("acceptance test disabled")
+	}
+	t.Parallel()
+
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// exampleModules maps each example module to its path relative to the
+	// repository root.
+	exampleModules := map[string]string{}
+	for _, group := range []string{"resources", "data-sources"} {
+		groupDir := filepath.Join(root, "examples", group)
+		entries, err := os.ReadDir(groupDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				exampleModules[entry.Name()] = filepath.Join("examples", group, entry.Name())
+			}
+		}
+	}
+	exampleModules["provider"] = filepath.Join("examples", "provider")
+
+	temporaryRoot := t.TempDir()
+	fake := newFakeAPI(t, emptyOmitted)
+
+	names := make([]string, 0, len(exampleModules))
+	for name := range exampleModules {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			exampleDir := filepath.Join(temporaryRoot, name)
+			source := filepath.Join(root, exampleModules[name])
+			if err := os.CopyFS(exampleDir, os.DirFS(source)); err != nil {
+				t.Fatal(err)
+			}
+
+			cli := newTestTerraformCLI(t, exampleDir,
+				"KIMCHI_API_KEY=test-key",
+				"KIMCHI_ORGANIZATION_ID=org1",
+				"KIMCHI_API_URL="+fake.server.URL,
+			)
+			if name == "kimchi_secret" || name == "kimchi_image_registry" {
+				requireTerraformAtLeast(t, cli.terraform, 1, 11)
+			}
+			cli.mustRun("fmt", "-check", "-recursive")
+			output := cli.mustRun("validate", "-no-color")
+			t.Logf("terraform validate output:\n%s", output)
+		})
 	}
 }

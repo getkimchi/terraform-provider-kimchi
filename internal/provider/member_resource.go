@@ -58,7 +58,7 @@ func (r *memberResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Validators:  []validator.String{stringvalidator.OneOf(memberRoleOwner, memberRoleMember, memberRoleViewer)},
 			},
 			"status": schema.StringAttribute{
-				Description:   "invited until the person joins, then active.",
+				Description:   "`invited` until the person joins, then `active`.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},

@@ -1,5 +1,7 @@
 VERSION ?= dev
 BINARY  := terraform-provider-kimchi
+GORELEASER_VERSION := v2.20.7
+GOVULNCHECK_VERSION := v1.11.0
 TF_ACC_TERRAFORM_PATH ?= $(shell \
 	if command -v terraform >/dev/null 2>&1; then \
 		command -v terraform; \
@@ -7,7 +9,7 @@ TF_ACC_TERRAFORM_PATH ?= $(shell \
 		printf '%s\n' "$(HOME)/.local/bin/terraform"; \
 	fi)
 
-.PHONY: build test testacc lint generate docs
+.PHONY: build test testacc lint release-check vuln generate docs
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o $(BINARY) .
@@ -36,6 +38,14 @@ lint:
 		exit 1; \
 	fi
 	golangci-lint run
+
+release-check:
+	go run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION) check
+	go run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION) release --snapshot --clean --skip=publish,sign
+	./scripts/check-release.sh
+
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 generate:
 	go generate ./...
