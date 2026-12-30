@@ -1,14 +1,16 @@
 # Terraform provider for Kimchi (early prototype)
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
-workspace templates, workspaces, secrets and connections to image registries.
-A template is a saved recipe (size, tools, network rules). A workspace is the
-cloud machine that a developer works in. A secret is a value that Kimchi adds
-to requests to one host. An image registry stores container images.
+workspace templates, workspaces, organization-wide workspace settings, secrets
+and connections to image registries. A template is a saved recipe (size, tools,
+network rules). A workspace is the cloud machine that a developer works in.
+Workspace settings control deletion retention for new workspaces. A secret is
+a value that Kimchi adds to requests to one host. An image registry stores
+container images.
 
 **Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
-`kimchi_secret` and `kimchi_image_registry` are implemented. There is no data
-source and no list operation.
+`kimchi_workspace_settings`, `kimchi_secret` and `kimchi_image_registry` are
+implemented. There is no data source and no list operation.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
@@ -124,10 +126,10 @@ templates, workspaces and secrets, and change what it created itself. It
 needs the Owner role only for templates and workspaces that somebody else
 created. A new service account is a Viewer and can neither create nor change
 anything; change its role in the console under Access control > Service
-accounts. Connecting a registry needs the API key of a person who is an
-organization owner, so keep registries in a configuration of their own when the
-rest is applied by a pipeline; the template then uses the image address as
-plain text.
+accounts. Connecting a registry or changing workspace settings needs the API
+key of a person who is an organization owner, so keep these in a configuration
+of their own when the rest is applied by a pipeline; the template then uses the
+image address as plain text.
 
 ## Resource `kimchi_workspace_template`
 
@@ -166,7 +168,7 @@ resource "kimchi_workspace_template" "backend" {
 | `network` | optional object | `default` is `"deny"` (the default) or `"allow"`; `allowed` and `denied` are optional sets of at most 100 lowercase destinations each. Sent sorted. When `network` is omitted, workspaces have no internet access; `default = "allow"` opens it. |
 | `startup_script` | optional string | At most 65536 bytes. Stored byte for byte. Only new workspaces get a later change. |
 | `files` | optional map of strings | At most 32 entries, keyed by home-relative path. Stored byte for byte. Only new workspaces get a later change. |
-| `keep_deleted_for` | optional string | `"0s"` or whole hours from `1h` to `2160h` (for example `"168h"`). Sent to the API as seconds. It only has an effect if the organization allows templates to set it. |
+| `keep_deleted_for` | optional string | `"0s"` or whole hours from `1h` to `2160h` (for example `"168h"`). Sent to the API as seconds. The organization-wide `allow_template_keep_deleted_for` setting controls whether new workspaces may use it. |
 
 All optional attributes can be removed from configuration to clear them in the
 API. Updates are full replacements; changing `name` is the only change that
@@ -310,6 +312,52 @@ Destroy removes the connection and its token from Kimchi. Template images that
 are ready keep working; images still being prepared fail.
 
 See `examples/image` for a complete example and its Terraform tests.
+
+## Resource `kimchi_workspace_settings`
+
+This resource manages the deletion settings of the configured organization.
+One organization has one set of settings. These are the settings shown in the
+console on the Workspace settings page: "Keep deleted data for" and "Allow
+custom period per template". Applying changes the existing settings.
+
+```hcl
+resource "kimchi_workspace_settings" "company" {
+  keep_deleted_for                = "720h"
+  allow_template_keep_deleted_for = false
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `id` | computed string | The organization ID. |
+| `keep_deleted_for` | required string | Whole hours from `1h` to `2160h` (90 days), for example `"168h"`. Equal durations in another spelling do not cause a change. `"0s"` is not allowed here, but a template may use it. |
+| `allow_template_keep_deleted_for` | optional, computed bool | Defaults to `true`. When false, a template's `keep_deleted_for` is ignored and the organization-wide value is used. |
+
+A workspace gets these values when it is created. A change only affects
+workspaces created later; existing workspaces keep their values.
+
+Only an organization owner can change these settings. Run Terraform with the
+API key of a person who is an owner. A Viewer can read them but cannot save
+them.
+
+If custom settings were saved before Terraform manages them and differ from
+the configuration and the platform defaults, the plan warns and shows the
+current values. Use those values in the configuration to keep them. Applying
+replaces the current settings.
+
+Import the settings with the configured organization ID:
+
+```sh
+terraform import kimchi_workspace_settings.company <organization-id>
+```
+
+An ID for another organization is refused.
+
+Destroy puts the platform defaults back: at the moment, deleted data is kept
+for 30 days and templates may set their own time. It stops without changing
+anything if the API does not say what the default is.
+
+See `examples/settings` for a complete example and its Terraform tests.
 
 ## Resource `kimchi_workspace`
 
@@ -563,8 +611,14 @@ has six runs: create, change memory, change packages and rename the workspace,
 plus two runs that check that nothing is left to change after creating and
 after changing the memory. The test also checks that memory updates and
 renaming keep the same workspace, and that package-only template changes leave
-it alone. The template, secret and image examples have their own test suites in
-`examples/template`, `examples/secret` and `examples/image`.
+it alone. The template, secret, image and settings examples have their own test
+suites in `examples/template`, `examples/secret`, `examples/image` and
+`examples/settings`.
+
+Warning: the settings test in `examples/settings` replaces the organization's
+workspace settings on a real organization and leaves the platform defaults, not
+the earlier values, at the end. Run it only on a test organization or against
+the fake API.
 
 The workspace test starts a real machine for a few minutes, which may cost
 money. At the end it deletes its workspace and template for good. If a test was
@@ -581,6 +635,7 @@ interrupted, delete anything with those test names in the Kimchi console.
 - `examples/workspace` – a template, a workspace, and their Terraform tests
 - `examples/secret` – a secret and its Terraform tests
 - `examples/image` – an image registry, a template with an image, and their Terraform tests
+- `examples/settings` – organization workspace settings and their Terraform tests
 
 ## License
 

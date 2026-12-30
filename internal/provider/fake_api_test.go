@@ -95,22 +95,24 @@ type fakeAPI struct {
 	t      *testing.T
 	server *httptest.Server
 
-	mu                   sync.Mutex
-	templates            map[string]*fakeTemplate
-	workspaces           map[string]*fakeWorkspace
-	secrets              map[string]*fakeSecret
-	imageRegistries      map[string]*fakeImageRegistry
-	secretOptions        fakeSecretOptions
-	imageRegistryOptions fakeImageRegistryOptions
-	workspaceOptions     fakeWorkspaceOptions
-	requests             []fakeRecordedRequest
-	nextID               int
-	nextWorkspaceID      int
-	nextSecretID         int
-	nextImageRegistryID  int
-	mode                 emptyMode
-	orgs                 []kimchiapi.Organization
-	apiKey               string
+	mu                       sync.Mutex
+	templates                map[string]*fakeTemplate
+	workspaces               map[string]*fakeWorkspace
+	secrets                  map[string]*fakeSecret
+	imageRegistries          map[string]*fakeImageRegistry
+	secretOptions            fakeSecretOptions
+	imageRegistryOptions     fakeImageRegistryOptions
+	workspaceOptions         fakeWorkspaceOptions
+	workspaceSettings        *fakeWorkspaceSettings
+	workspaceSettingsOptions fakeWorkspaceSettingsOptions
+	requests                 []fakeRecordedRequest
+	nextID                   int
+	nextWorkspaceID          int
+	nextSecretID             int
+	nextImageRegistryID      int
+	mode                     emptyMode
+	orgs                     []kimchiapi.Organization
+	apiKey                   string
 
 	listCalled           bool
 	failGetCount         int
@@ -135,6 +137,10 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 		workspaces:      map[string]*fakeWorkspace{},
 		secrets:         map[string]*fakeSecret{},
 		imageRegistries: map[string]*fakeImageRegistry{},
+		workspaceSettings: &fakeWorkspaceSettings{
+			ArchiveRetention:                fakeWorkspaceSettingsDefaultRetention,
+			TemplateArchiveRetentionEnabled: true,
+		},
 		workspaceOptions: fakeWorkspaceOptions{
 			readErrors:           map[string][]int{},
 			statusScripts:        map[string][]string{},
@@ -202,6 +208,10 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) >= 2 && parts[1] == "image-registries" {
 		f.serveImageRegistries(w, r, parts)
+		return
+	}
+	if len(parts) >= 2 && parts[1] == "workspace-settings" {
+		f.serveWorkspaceSettings(w, r, parts)
 		return
 	}
 	if len(parts) < 2 || parts[1] != "workspace-templates" {

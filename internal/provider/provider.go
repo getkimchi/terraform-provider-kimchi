@@ -42,7 +42,7 @@ func (p *kimchiProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (p *kimchiProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = providerschema.Schema{
-		Description: "Manage Kimchi workspace templates, workspaces and secrets.",
+		Description: "Manage Kimchi workspace templates, workspaces, organization workspace settings, secrets and image registries.",
 		Attributes: map[string]providerschema.Attribute{
 			"api_key": providerschema.StringAttribute{
 				Description: "Kimchi API key. May also be set with KIMCHI_API_KEY.",
@@ -136,6 +136,7 @@ func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 		func() resource.Resource { return newWorkspaceResource(p.workspacePollInterval) },
 		NewSecretResource,
 		NewImageRegistryResource,
+		NewWorkspaceSettingsResource,
 	}
 }
 
