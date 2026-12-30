@@ -180,7 +180,7 @@ func (r *workspaceTemplateResource) Configure(_ context.Context, req resource.Co
 	}
 
 	r.client = data.client
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 }
 
 func (r *workspaceTemplateResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

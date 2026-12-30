@@ -1,3 +1,8 @@
+// The documentation under docs/ is generated from the provider schemas, the
+// examples and templates/index.md. Run `make docs` (or `go generate .`) to
+// refresh it after a schema or an example changes.
+//go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 generate --provider-name kimchi
+
 package main
 
 import (

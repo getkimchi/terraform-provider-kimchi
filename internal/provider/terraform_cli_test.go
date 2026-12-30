@@ -82,7 +82,7 @@ func findTerraform(t *testing.T) string {
 	return ""
 }
 
-func requireTerraformAtLeast(t *testing.T, terraformPath string, major, minor int) {
+func requireTerraformAtLeast(t *testing.T, terraformPath string, major, minor int) { //nolint:unparam // the major version stays explicit even though every caller passes 1
 	t.Helper()
 	output, err := exec.Command(terraformPath, "version", "-json").Output()
 	if err != nil {

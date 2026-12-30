@@ -108,7 +108,7 @@ func TestImageRegistryHTMLErrors(t *testing.T) {
 			client := newTestClient(t, server.URL, "key")
 			_, err := client.GetImageRegistry(context.Background(), "org1", "registry1")
 			var apiErr *APIError
-			if !errors.As(err, &apiErr) || apiErr.StatusCode != status || !strings.Contains(apiErr.Message, "not JSON") {
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != status || apiErr.Message != http.StatusText(status) || strings.Contains(apiErr.Message, "not JSON") {
 				t.Fatalf("error = %#v", err)
 			}
 		})

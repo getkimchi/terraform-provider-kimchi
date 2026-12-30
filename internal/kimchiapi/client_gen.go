@@ -22,6 +22,21 @@ const (
 	BearerAuthScopes = "BearerAuth.Scopes"
 )
 
+// Defines values for BudgetConfigBudgetType.
+const (
+	BudgetConfigBudgetTypeBUDGETTYPEPERUSER     BudgetConfigBudgetType = "BUDGET_TYPE_PER_USER"
+	BudgetConfigBudgetTypeBUDGETTYPEPOOLED      BudgetConfigBudgetType = "BUDGET_TYPE_POOLED"
+	BudgetConfigBudgetTypeBUDGETTYPEUNSPECIFIED BudgetConfigBudgetType = "BUDGET_TYPE_UNSPECIFIED"
+)
+
+// Defines values for BudgetConfigLimitType.
+const (
+	BudgetConfigLimitTypeBUDGETLIMITTYPECAPPED      BudgetConfigLimitType = "BUDGET_LIMIT_TYPE_CAPPED"
+	BudgetConfigLimitTypeBUDGETLIMITTYPEINHERIT     BudgetConfigLimitType = "BUDGET_LIMIT_TYPE_INHERIT"
+	BudgetConfigLimitTypeBUDGETLIMITTYPEUNLIMITED   BudgetConfigLimitType = "BUDGET_LIMIT_TYPE_UNLIMITED"
+	BudgetConfigLimitTypeBUDGETLIMITTYPEUNSPECIFIED BudgetConfigLimitType = "BUDGET_LIMIT_TYPE_UNSPECIFIED"
+)
+
 // Defines values for ImageRegistryErrorCode.
 const (
 	ImageRegistryErrorCodeIMAGEERRORCODEACCESSDENIED         ImageRegistryErrorCode = "IMAGE_ERROR_CODE_ACCESS_DENIED"
@@ -56,11 +71,40 @@ const (
 	TYPEUNSPECIFIED ImageRegistryType = "TYPE_UNSPECIFIED"
 )
 
+// Defines values for OrganizationBudgetBudgetType.
+const (
+	OrganizationBudgetBudgetTypeBUDGETTYPEPERUSER     OrganizationBudgetBudgetType = "BUDGET_TYPE_PER_USER"
+	OrganizationBudgetBudgetTypeBUDGETTYPEPOOLED      OrganizationBudgetBudgetType = "BUDGET_TYPE_POOLED"
+	OrganizationBudgetBudgetTypeBUDGETTYPEUNSPECIFIED OrganizationBudgetBudgetType = "BUDGET_TYPE_UNSPECIFIED"
+)
+
+// Defines values for OrganizationBudgetConfigBudgetType.
+const (
+	OrganizationBudgetConfigBudgetTypeBUDGETTYPEPERUSER     OrganizationBudgetConfigBudgetType = "BUDGET_TYPE_PER_USER"
+	OrganizationBudgetConfigBudgetTypeBUDGETTYPEPOOLED      OrganizationBudgetConfigBudgetType = "BUDGET_TYPE_POOLED"
+	OrganizationBudgetConfigBudgetTypeBUDGETTYPEUNSPECIFIED OrganizationBudgetConfigBudgetType = "BUDGET_TYPE_UNSPECIFIED"
+)
+
+// Defines values for ProviderBudgetEntryLimitType.
+const (
+	PROVIDERBUDGETLIMITTYPECAPPED      ProviderBudgetEntryLimitType = "PROVIDER_BUDGET_LIMIT_TYPE_CAPPED"
+	PROVIDERBUDGETLIMITTYPEDISABLED    ProviderBudgetEntryLimitType = "PROVIDER_BUDGET_LIMIT_TYPE_DISABLED"
+	PROVIDERBUDGETLIMITTYPEUNLIMITED   ProviderBudgetEntryLimitType = "PROVIDER_BUDGET_LIMIT_TYPE_UNLIMITED"
+	PROVIDERBUDGETLIMITTYPEUNSPECIFIED ProviderBudgetEntryLimitType = "PROVIDER_BUDGET_LIMIT_TYPE_UNSPECIFIED"
+)
+
 // Defines values for ScopeMappingScopeType.
 const (
 	SCOPETYPEORGANIZATION ScopeMappingScopeType = "SCOPE_TYPE_ORGANIZATION"
 	SCOPETYPEUNSPECIFIED  ScopeMappingScopeType = "SCOPE_TYPE_UNSPECIFIED"
 	SCOPETYPEUSER         ScopeMappingScopeType = "SCOPE_TYPE_USER"
+)
+
+// Defines values for TeamBudgetBudgetType.
+const (
+	TeamBudgetBudgetTypeBUDGETTYPEPERUSER     TeamBudgetBudgetType = "BUDGET_TYPE_PER_USER"
+	TeamBudgetBudgetTypeBUDGETTYPEPOOLED      TeamBudgetBudgetType = "BUDGET_TYPE_POOLED"
+	TeamBudgetBudgetTypeBUDGETTYPEUNSPECIFIED TeamBudgetBudgetType = "BUDGET_TYPE_UNSPECIFIED"
 )
 
 // Defines values for TemplateImageErrorCode.
@@ -92,6 +136,23 @@ const (
 	TemplateImageStatusSTATUSUNSPECIFIED TemplateImageStatus = "STATUS_UNSPECIFIED"
 )
 
+// Defines values for UserBudgetLimitType.
+const (
+	UserBudgetLimitTypeBUDGETLIMITTYPECAPPED      UserBudgetLimitType = "BUDGET_LIMIT_TYPE_CAPPED"
+	UserBudgetLimitTypeBUDGETLIMITTYPEINHERIT     UserBudgetLimitType = "BUDGET_LIMIT_TYPE_INHERIT"
+	UserBudgetLimitTypeBUDGETLIMITTYPEUNLIMITED   UserBudgetLimitType = "BUDGET_LIMIT_TYPE_UNLIMITED"
+	UserBudgetLimitTypeBUDGETLIMITTYPEUNSPECIFIED UserBudgetLimitType = "BUDGET_LIMIT_TYPE_UNSPECIFIED"
+)
+
+// Defines values for UserBudgetResolvedBudgetType.
+const (
+	RESOLVEDBUDGETTYPEORGSOFT     UserBudgetResolvedBudgetType = "RESOLVED_BUDGET_TYPE_ORG_SOFT"
+	RESOLVEDBUDGETTYPETEAMPERUSER UserBudgetResolvedBudgetType = "RESOLVED_BUDGET_TYPE_TEAM_PER_USER"
+	RESOLVEDBUDGETTYPETEAMPOOLED  UserBudgetResolvedBudgetType = "RESOLVED_BUDGET_TYPE_TEAM_POOLED"
+	RESOLVEDBUDGETTYPEUNSPECIFIED UserBudgetResolvedBudgetType = "RESOLVED_BUDGET_TYPE_UNSPECIFIED"
+	RESOLVEDBUDGETTYPEUSER        UserBudgetResolvedBudgetType = "RESOLVED_BUDGET_TYPE_USER"
+)
+
 // Defines values for WorkspaceStatus.
 const (
 	ACTIVE            WorkspaceStatus = "ACTIVE"
@@ -105,12 +166,43 @@ const (
 	UNKNOWN           WorkspaceStatus = "UNKNOWN"
 )
 
+// Defines values for APIKeysAPIDeleteOrganizationBudgetParamsBudgetType.
+const (
+	APIKeysAPIDeleteOrganizationBudgetParamsBudgetTypeBUDGETTYPEPERUSER     APIKeysAPIDeleteOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_PER_USER"
+	APIKeysAPIDeleteOrganizationBudgetParamsBudgetTypeBUDGETTYPEPOOLED      APIKeysAPIDeleteOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_POOLED"
+	APIKeysAPIDeleteOrganizationBudgetParamsBudgetTypeBUDGETTYPEUNSPECIFIED APIKeysAPIDeleteOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_UNSPECIFIED"
+)
+
+// Defines values for APIKeysAPIGetOrganizationBudgetParamsBudgetType.
+const (
+	APIKeysAPIGetOrganizationBudgetParamsBudgetTypeBUDGETTYPEPERUSER     APIKeysAPIGetOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_PER_USER"
+	APIKeysAPIGetOrganizationBudgetParamsBudgetTypeBUDGETTYPEPOOLED      APIKeysAPIGetOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_POOLED"
+	APIKeysAPIGetOrganizationBudgetParamsBudgetTypeBUDGETTYPEUNSPECIFIED APIKeysAPIGetOrganizationBudgetParamsBudgetType = "BUDGET_TYPE_UNSPECIFIED"
+)
+
 // Defines values for WorkspacesAPIDeleteWorkspaceParamsDeleteOption.
 const (
 	ARCHIVE                 WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "ARCHIVE"
 	DELETEOPTIONUNSPECIFIED WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "DELETE_OPTION_UNSPECIFIED"
 	IMMEDIATEDELETE         WorkspacesAPIDeleteWorkspaceParamsDeleteOption = "IMMEDIATE_DELETE"
 )
+
+// APIKeyBudget defines model for APIKeyBudget.
+type APIKeyBudget struct {
+	ApiKeyId        *string                `json:"apiKeyId,omitempty"`
+	BudgetLimitUsd  *string                `json:"budgetLimitUsd,omitempty"`
+	Exhausted       *bool                  `json:"exhausted,omitempty"`
+	OrganizationId  *string                `json:"organizationId,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry `json:"providerBudgets,omitempty"`
+	TotalSpendUsd   *string                `json:"totalSpendUsd,omitempty"`
+	UsagePct        *string                `json:"usagePct,omitempty"`
+}
+
+// APIKeyBudgetConfig defines model for APIKeyBudgetConfig.
+type APIKeyBudgetConfig struct {
+	BudgetLimitUsd  *string                `json:"budgetLimitUsd,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry `json:"providerBudgets,omitempty"`
+}
 
 // AnyValue defines model for AnyValue.
 type AnyValue struct {
@@ -132,6 +224,20 @@ type ArrayValue struct {
 type BasicAuthInjection struct {
 	Username *string `json:"username,omitempty"`
 }
+
+// BudgetConfig defines model for BudgetConfig.
+type BudgetConfig struct {
+	BudgetLimitUsd  *string                 `json:"budgetLimitUsd,omitempty"`
+	BudgetType      *BudgetConfigBudgetType `json:"budgetType,omitempty"`
+	LimitType       *BudgetConfigLimitType  `json:"limitType,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry  `json:"providerBudgets,omitempty"`
+}
+
+// BudgetConfigBudgetType defines model for BudgetConfig.BudgetType.
+type BudgetConfigBudgetType string
+
+// BudgetConfigLimitType defines model for BudgetConfig.LimitType.
+type BudgetConfigLimitType string
 
 // EgressPolicy defines model for EgressPolicy.
 type EgressPolicy struct {
@@ -229,6 +335,44 @@ type OAuthUserTokenInjection struct {
 	TokenId       *string    `json:"tokenId,omitempty"`
 }
 
+// OrganizationBudget defines model for OrganizationBudget.
+type OrganizationBudget struct {
+	BudgetLimitUsd  *string                       `json:"budgetLimitUsd,omitempty"`
+	BudgetType      *OrganizationBudgetBudgetType `json:"budgetType,omitempty"`
+	Exhausted       *bool                         `json:"exhausted,omitempty"`
+	OrganizationId  *string                       `json:"organizationId,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry        `json:"providerBudgets,omitempty"`
+	TotalSpendUsd   *string                       `json:"totalSpendUsd,omitempty"`
+	UsagePct        *string                       `json:"usagePct,omitempty"`
+}
+
+// OrganizationBudgetBudgetType defines model for OrganizationBudget.BudgetType.
+type OrganizationBudgetBudgetType string
+
+// OrganizationBudgetConfig defines model for OrganizationBudgetConfig.
+type OrganizationBudgetConfig struct {
+	BudgetLimitUsd  *string                             `json:"budgetLimitUsd,omitempty"`
+	BudgetType      *OrganizationBudgetConfigBudgetType `json:"budgetType,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry              `json:"providerBudgets,omitempty"`
+}
+
+// OrganizationBudgetConfigBudgetType defines model for OrganizationBudgetConfig.BudgetType.
+type OrganizationBudgetConfigBudgetType string
+
+// ProviderBudgetEntry defines model for ProviderBudgetEntry.
+type ProviderBudgetEntry struct {
+	BudgetLimitUsd *string                       `json:"budgetLimitUsd,omitempty"`
+	LimitType      *ProviderBudgetEntryLimitType `json:"limitType,omitempty"`
+	Provider       *string                       `json:"provider,omitempty"`
+	ProviderId     *string                       `json:"providerId,omitempty"`
+	ProviderName   *string                       `json:"providerName,omitempty"`
+	ProviderType   *string                       `json:"providerType,omitempty"`
+	UsageUsd       *string                       `json:"usageUsd,omitempty"`
+}
+
+// ProviderBudgetEntryLimitType defines model for ProviderBudgetEntry.LimitType.
+type ProviderBudgetEntryLimitType string
+
 // QueryParamInjection defines model for QueryParamInjection.
 type QueryParamInjection struct {
 	QueryParam *string `json:"queryParam,omitempty"`
@@ -290,6 +434,21 @@ type Status struct {
 	Message *string              `json:"message,omitempty"`
 }
 
+// TeamBudget defines model for TeamBudget.
+type TeamBudget struct {
+	BudgetLimitUsd  *string                `json:"budgetLimitUsd,omitempty"`
+	BudgetType      *TeamBudgetBudgetType  `json:"budgetType,omitempty"`
+	Exhausted       *bool                  `json:"exhausted,omitempty"`
+	OrganizationId  *string                `json:"organizationId,omitempty"`
+	ProviderBudgets *[]ProviderBudgetEntry `json:"providerBudgets,omitempty"`
+	TeamId          *string                `json:"teamId,omitempty"`
+	TotalSpendUsd   *string                `json:"totalSpendUsd,omitempty"`
+	UsagePct        *string                `json:"usagePct,omitempty"`
+}
+
+// TeamBudgetBudgetType defines model for TeamBudget.BudgetType.
+type TeamBudgetBudgetType string
+
 // TemplateImage defines model for TemplateImage.
 type TemplateImage struct {
 	AccountFound     *bool                   `json:"accountFound,omitempty"`
@@ -338,6 +497,26 @@ type UpdateWorkspaceRequest struct {
 	Reboot           *bool             `json:"reboot,omitempty"`
 	SecretReferences *SecretReferences `json:"secretReferences,omitempty"`
 }
+
+// UserBudget defines model for UserBudget.
+type UserBudget struct {
+	BudgetLimitUsd         *string                       `json:"budgetLimitUsd,omitempty"`
+	Exhausted              *bool                         `json:"exhausted,omitempty"`
+	LimitType              *UserBudgetLimitType          `json:"limitType,omitempty"`
+	OrganizationId         *string                       `json:"organizationId,omitempty"`
+	ProviderBudgets        *[]ProviderBudgetEntry        `json:"providerBudgets,omitempty"`
+	ResolvedBudgetLimitUsd *string                       `json:"resolvedBudgetLimitUsd,omitempty"`
+	ResolvedBudgetType     *UserBudgetResolvedBudgetType `json:"resolvedBudgetType,omitempty"`
+	TotalSpendUsd          *string                       `json:"totalSpendUsd,omitempty"`
+	UsagePct               *string                       `json:"usagePct,omitempty"`
+	UserId                 *string                       `json:"userId,omitempty"`
+}
+
+// UserBudgetLimitType defines model for UserBudget.LimitType.
+type UserBudgetLimitType string
+
+// UserBudgetResolvedBudgetType defines model for UserBudget.ResolvedBudgetType.
+type UserBudgetResolvedBudgetType string
 
 // Workspace defines model for Workspace.
 type Workspace struct {
@@ -423,6 +602,22 @@ type WorkspaceTemplate struct {
 	UpdatedBy      *string       `json:"updatedBy,omitempty"`
 }
 
+// APIKeysAPIDeleteOrganizationBudgetParams defines parameters for APIKeysAPIDeleteOrganizationBudget.
+type APIKeysAPIDeleteOrganizationBudgetParams struct {
+	BudgetType *APIKeysAPIDeleteOrganizationBudgetParamsBudgetType `form:"budgetType,omitempty" json:"budgetType,omitempty"`
+}
+
+// APIKeysAPIDeleteOrganizationBudgetParamsBudgetType defines parameters for APIKeysAPIDeleteOrganizationBudget.
+type APIKeysAPIDeleteOrganizationBudgetParamsBudgetType string
+
+// APIKeysAPIGetOrganizationBudgetParams defines parameters for APIKeysAPIGetOrganizationBudget.
+type APIKeysAPIGetOrganizationBudgetParams struct {
+	BudgetType *APIKeysAPIGetOrganizationBudgetParamsBudgetType `form:"budgetType,omitempty" json:"budgetType,omitempty"`
+}
+
+// APIKeysAPIGetOrganizationBudgetParamsBudgetType defines parameters for APIKeysAPIGetOrganizationBudget.
+type APIKeysAPIGetOrganizationBudgetParamsBudgetType string
+
 // WorkspacesAPIDeleteWorkspaceParams defines parameters for WorkspacesAPIDeleteWorkspace.
 type WorkspacesAPIDeleteWorkspaceParams struct {
 	DeleteOption *WorkspacesAPIDeleteWorkspaceParamsDeleteOption `form:"deleteOption,omitempty" json:"deleteOption,omitempty"`
@@ -430,6 +625,12 @@ type WorkspacesAPIDeleteWorkspaceParams struct {
 
 // WorkspacesAPIDeleteWorkspaceParamsDeleteOption defines parameters for WorkspacesAPIDeleteWorkspace.
 type WorkspacesAPIDeleteWorkspaceParamsDeleteOption string
+
+// APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody defines body for APIKeysAPIUpdateAPIKeyBudget for application/json ContentType.
+type APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody = APIKeyBudgetConfig
+
+// APIKeysAPIUpdateOrganizationBudgetJSONRequestBody defines body for APIKeysAPIUpdateOrganizationBudget for application/json ContentType.
+type APIKeysAPIUpdateOrganizationBudgetJSONRequestBody = OrganizationBudgetConfig
 
 // ImageRegistriesAPICreateImageRegistryJSONRequestBody defines body for ImageRegistriesAPICreateImageRegistry for application/json ContentType.
 type ImageRegistriesAPICreateImageRegistryJSONRequestBody = ImageRegistry
@@ -445,6 +646,12 @@ type SecretsAPIUpdateSecretJSONRequestBody = Secret
 
 // SecretsAPISetSecretMappingsJSONRequestBody defines body for SecretsAPISetSecretMappings for application/json ContentType.
 type SecretsAPISetSecretMappingsJSONRequestBody = SetSecretMappingsRequest
+
+// APIKeysAPIUpdateTeamBudgetJSONRequestBody defines body for APIKeysAPIUpdateTeamBudget for application/json ContentType.
+type APIKeysAPIUpdateTeamBudgetJSONRequestBody = BudgetConfig
+
+// APIKeysAPIUpdateUserBudgetJSONRequestBody defines body for APIKeysAPIUpdateUserBudget for application/json ContentType.
+type APIKeysAPIUpdateUserBudgetJSONRequestBody = BudgetConfig
 
 // WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody defines body for WorkspaceSettingsAPIUpdateWorkspaceSettings for application/json ContentType.
 type WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody = WorkspaceSettings
@@ -605,6 +812,28 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// APIKeysAPIDeleteAPIKeyBudget request
+	APIKeysAPIDeleteAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIGetAPIKeyBudget request
+	APIKeysAPIGetAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIUpdateAPIKeyBudgetWithBody request with any body
+	APIKeysAPIUpdateAPIKeyBudgetWithBody(ctx context.Context, organizationId string, apiKeyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	APIKeysAPIUpdateAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, body APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIDeleteOrganizationBudget request
+	APIKeysAPIDeleteOrganizationBudget(ctx context.Context, organizationId string, params *APIKeysAPIDeleteOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIGetOrganizationBudget request
+	APIKeysAPIGetOrganizationBudget(ctx context.Context, organizationId string, params *APIKeysAPIGetOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIUpdateOrganizationBudgetWithBody request with any body
+	APIKeysAPIUpdateOrganizationBudgetWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	APIKeysAPIUpdateOrganizationBudget(ctx context.Context, organizationId string, body APIKeysAPIUpdateOrganizationBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ImageRegistriesAPICreateImageRegistryWithBody request with any body
 	ImageRegistriesAPICreateImageRegistryWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -641,6 +870,28 @@ type ClientInterface interface {
 	SecretsAPISetSecretMappingsWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIDeleteTeamBudget request
+	APIKeysAPIDeleteTeamBudget(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIGetTeamBudget request
+	APIKeysAPIGetTeamBudget(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIUpdateTeamBudgetWithBody request with any body
+	APIKeysAPIUpdateTeamBudgetWithBody(ctx context.Context, organizationId string, teamId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	APIKeysAPIUpdateTeamBudget(ctx context.Context, organizationId string, teamId string, body APIKeysAPIUpdateTeamBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIDeleteUserBudget request
+	APIKeysAPIDeleteUserBudget(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIGetUserBudget request
+	APIKeysAPIGetUserBudget(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// APIKeysAPIUpdateUserBudgetWithBody request with any body
+	APIKeysAPIUpdateUserBudgetWithBody(ctx context.Context, organizationId string, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	APIKeysAPIUpdateUserBudget(ctx context.Context, organizationId string, userId string, body APIKeysAPIUpdateUserBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WorkspaceSettingsAPIGetWorkspaceSettings request
 	WorkspaceSettingsAPIGetWorkspaceSettings(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -686,6 +937,102 @@ type ClientInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	WorkspacesAPIUpsertWorkspace(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *APIClient) APIKeysAPIDeleteAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIDeleteAPIKeyBudgetRequest(c.Server, organizationId, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIGetAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIGetAPIKeyBudgetRequest(c.Server, organizationId, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateAPIKeyBudgetWithBody(ctx context.Context, organizationId string, apiKeyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateAPIKeyBudgetRequestWithBody(c.Server, organizationId, apiKeyId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateAPIKeyBudget(ctx context.Context, organizationId string, apiKeyId string, body APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateAPIKeyBudgetRequest(c.Server, organizationId, apiKeyId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIDeleteOrganizationBudget(ctx context.Context, organizationId string, params *APIKeysAPIDeleteOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIDeleteOrganizationBudgetRequest(c.Server, organizationId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIGetOrganizationBudget(ctx context.Context, organizationId string, params *APIKeysAPIGetOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIGetOrganizationBudgetRequest(c.Server, organizationId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateOrganizationBudgetWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateOrganizationBudgetRequestWithBody(c.Server, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateOrganizationBudget(ctx context.Context, organizationId string, body APIKeysAPIUpdateOrganizationBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateOrganizationBudgetRequest(c.Server, organizationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *APIClient) ImageRegistriesAPICreateImageRegistryWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -846,6 +1193,102 @@ func (c *APIClient) SecretsAPISetSecretMappingsWithBody(ctx context.Context, org
 
 func (c *APIClient) SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSecretsAPISetSecretMappingsRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIDeleteTeamBudget(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIDeleteTeamBudgetRequest(c.Server, organizationId, teamId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIGetTeamBudget(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIGetTeamBudgetRequest(c.Server, organizationId, teamId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateTeamBudgetWithBody(ctx context.Context, organizationId string, teamId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateTeamBudgetRequestWithBody(c.Server, organizationId, teamId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateTeamBudget(ctx context.Context, organizationId string, teamId string, body APIKeysAPIUpdateTeamBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateTeamBudgetRequest(c.Server, organizationId, teamId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIDeleteUserBudget(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIDeleteUserBudgetRequest(c.Server, organizationId, userId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIGetUserBudget(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIGetUserBudgetRequest(c.Server, organizationId, userId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateUserBudgetWithBody(ctx context.Context, organizationId string, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateUserBudgetRequestWithBody(c.Server, organizationId, userId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) APIKeysAPIUpdateUserBudget(ctx context.Context, organizationId string, userId string, body APIKeysAPIUpdateUserBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAPIKeysAPIUpdateUserBudgetRequest(c.Server, organizationId, userId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1058,6 +1501,301 @@ func (c *APIClient) WorkspacesAPIUpsertWorkspace(ctx context.Context, organizati
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewAPIKeysAPIDeleteAPIKeyBudgetRequest generates requests for APIKeysAPIDeleteAPIKeyBudget
+func NewAPIKeysAPIDeleteAPIKeyBudgetRequest(server string, organizationId string, apiKeyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "apiKeyId", runtime.ParamLocationPath, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/api-keys/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIGetAPIKeyBudgetRequest generates requests for APIKeysAPIGetAPIKeyBudget
+func NewAPIKeysAPIGetAPIKeyBudgetRequest(server string, organizationId string, apiKeyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "apiKeyId", runtime.ParamLocationPath, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/api-keys/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIUpdateAPIKeyBudgetRequest calls the generic APIKeysAPIUpdateAPIKeyBudget builder with application/json body
+func NewAPIKeysAPIUpdateAPIKeyBudgetRequest(server string, organizationId string, apiKeyId string, body APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAPIKeysAPIUpdateAPIKeyBudgetRequestWithBody(server, organizationId, apiKeyId, "application/json", bodyReader)
+}
+
+// NewAPIKeysAPIUpdateAPIKeyBudgetRequestWithBody generates requests for APIKeysAPIUpdateAPIKeyBudget with any type of body
+func NewAPIKeysAPIUpdateAPIKeyBudgetRequestWithBody(server string, organizationId string, apiKeyId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "apiKeyId", runtime.ParamLocationPath, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/api-keys/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAPIKeysAPIDeleteOrganizationBudgetRequest generates requests for APIKeysAPIDeleteOrganizationBudget
+func NewAPIKeysAPIDeleteOrganizationBudgetRequest(server string, organizationId string, params *APIKeysAPIDeleteOrganizationBudgetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/budget", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.BudgetType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "budgetType", runtime.ParamLocationQuery, *params.BudgetType); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIGetOrganizationBudgetRequest generates requests for APIKeysAPIGetOrganizationBudget
+func NewAPIKeysAPIGetOrganizationBudgetRequest(server string, organizationId string, params *APIKeysAPIGetOrganizationBudgetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/budget", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.BudgetType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "budgetType", runtime.ParamLocationQuery, *params.BudgetType); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIUpdateOrganizationBudgetRequest calls the generic APIKeysAPIUpdateOrganizationBudget builder with application/json body
+func NewAPIKeysAPIUpdateOrganizationBudgetRequest(server string, organizationId string, body APIKeysAPIUpdateOrganizationBudgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAPIKeysAPIUpdateOrganizationBudgetRequestWithBody(server, organizationId, "application/json", bodyReader)
+}
+
+// NewAPIKeysAPIUpdateOrganizationBudgetRequestWithBody generates requests for APIKeysAPIUpdateOrganizationBudget with any type of body
+func NewAPIKeysAPIUpdateOrganizationBudgetRequestWithBody(server string, organizationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/budget", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewImageRegistriesAPICreateImageRegistryRequest calls the generic ImageRegistriesAPICreateImageRegistry builder with application/json body
@@ -1471,6 +2209,278 @@ func NewSecretsAPISetSecretMappingsRequestWithBody(server string, organizationId
 	}
 
 	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAPIKeysAPIDeleteTeamBudgetRequest generates requests for APIKeysAPIDeleteTeamBudget
+func NewAPIKeysAPIDeleteTeamBudgetRequest(server string, organizationId string, teamId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "teamId", runtime.ParamLocationPath, teamId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/teams/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIGetTeamBudgetRequest generates requests for APIKeysAPIGetTeamBudget
+func NewAPIKeysAPIGetTeamBudgetRequest(server string, organizationId string, teamId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "teamId", runtime.ParamLocationPath, teamId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/teams/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIUpdateTeamBudgetRequest calls the generic APIKeysAPIUpdateTeamBudget builder with application/json body
+func NewAPIKeysAPIUpdateTeamBudgetRequest(server string, organizationId string, teamId string, body APIKeysAPIUpdateTeamBudgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAPIKeysAPIUpdateTeamBudgetRequestWithBody(server, organizationId, teamId, "application/json", bodyReader)
+}
+
+// NewAPIKeysAPIUpdateTeamBudgetRequestWithBody generates requests for APIKeysAPIUpdateTeamBudget with any type of body
+func NewAPIKeysAPIUpdateTeamBudgetRequestWithBody(server string, organizationId string, teamId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "teamId", runtime.ParamLocationPath, teamId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/teams/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAPIKeysAPIDeleteUserBudgetRequest generates requests for APIKeysAPIDeleteUserBudget
+func NewAPIKeysAPIDeleteUserBudgetRequest(server string, organizationId string, userId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "userId", runtime.ParamLocationPath, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/users/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIGetUserBudgetRequest generates requests for APIKeysAPIGetUserBudget
+func NewAPIKeysAPIGetUserBudgetRequest(server string, organizationId string, userId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "userId", runtime.ParamLocationPath, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/users/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAPIKeysAPIUpdateUserBudgetRequest calls the generic APIKeysAPIUpdateUserBudget builder with application/json body
+func NewAPIKeysAPIUpdateUserBudgetRequest(server string, organizationId string, userId string, body APIKeysAPIUpdateUserBudgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAPIKeysAPIUpdateUserBudgetRequestWithBody(server, organizationId, userId, "application/json", bodyReader)
+}
+
+// NewAPIKeysAPIUpdateUserBudgetRequestWithBody generates requests for APIKeysAPIUpdateUserBudget with any type of body
+func NewAPIKeysAPIUpdateUserBudgetRequestWithBody(server string, organizationId string, userId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "userId", runtime.ParamLocationPath, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/users/%s/budget", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -2046,6 +3056,28 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// APIKeysAPIDeleteAPIKeyBudgetWithResponse request
+	APIKeysAPIDeleteAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteAPIKeyBudgetResponse, error)
+
+	// APIKeysAPIGetAPIKeyBudgetWithResponse request
+	APIKeysAPIGetAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetAPIKeyBudgetResponse, error)
+
+	// APIKeysAPIUpdateAPIKeyBudgetWithBodyWithResponse request with any body
+	APIKeysAPIUpdateAPIKeyBudgetWithBodyWithResponse(ctx context.Context, organizationId string, apiKeyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateAPIKeyBudgetResponse, error)
+
+	APIKeysAPIUpdateAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, body APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateAPIKeyBudgetResponse, error)
+
+	// APIKeysAPIDeleteOrganizationBudgetWithResponse request
+	APIKeysAPIDeleteOrganizationBudgetWithResponse(ctx context.Context, organizationId string, params *APIKeysAPIDeleteOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteOrganizationBudgetResponse, error)
+
+	// APIKeysAPIGetOrganizationBudgetWithResponse request
+	APIKeysAPIGetOrganizationBudgetWithResponse(ctx context.Context, organizationId string, params *APIKeysAPIGetOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*APIKeysAPIGetOrganizationBudgetResponse, error)
+
+	// APIKeysAPIUpdateOrganizationBudgetWithBodyWithResponse request with any body
+	APIKeysAPIUpdateOrganizationBudgetWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateOrganizationBudgetResponse, error)
+
+	APIKeysAPIUpdateOrganizationBudgetWithResponse(ctx context.Context, organizationId string, body APIKeysAPIUpdateOrganizationBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateOrganizationBudgetResponse, error)
+
 	// ImageRegistriesAPICreateImageRegistryWithBodyWithResponse request with any body
 	ImageRegistriesAPICreateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error)
 
@@ -2082,6 +3114,28 @@ type ClientWithResponsesInterface interface {
 	SecretsAPISetSecretMappingsWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error)
 
 	SecretsAPISetSecretMappingsWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error)
+
+	// APIKeysAPIDeleteTeamBudgetWithResponse request
+	APIKeysAPIDeleteTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteTeamBudgetResponse, error)
+
+	// APIKeysAPIGetTeamBudgetWithResponse request
+	APIKeysAPIGetTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetTeamBudgetResponse, error)
+
+	// APIKeysAPIUpdateTeamBudgetWithBodyWithResponse request with any body
+	APIKeysAPIUpdateTeamBudgetWithBodyWithResponse(ctx context.Context, organizationId string, teamId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateTeamBudgetResponse, error)
+
+	APIKeysAPIUpdateTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, body APIKeysAPIUpdateTeamBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateTeamBudgetResponse, error)
+
+	// APIKeysAPIDeleteUserBudgetWithResponse request
+	APIKeysAPIDeleteUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteUserBudgetResponse, error)
+
+	// APIKeysAPIGetUserBudgetWithResponse request
+	APIKeysAPIGetUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetUserBudgetResponse, error)
+
+	// APIKeysAPIUpdateUserBudgetWithBodyWithResponse request with any body
+	APIKeysAPIUpdateUserBudgetWithBodyWithResponse(ctx context.Context, organizationId string, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateUserBudgetResponse, error)
+
+	APIKeysAPIUpdateUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, body APIKeysAPIUpdateUserBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateUserBudgetResponse, error)
 
 	// WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse request
 	WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIGetWorkspaceSettingsResponse, error)
@@ -2127,6 +3181,142 @@ type ClientWithResponsesInterface interface {
 	WorkspacesAPIUpsertWorkspaceWithBodyWithResponse(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
 
 	WorkspacesAPIUpsertWorkspaceWithResponse(ctx context.Context, organizationId string, id string, body WorkspacesAPIUpsertWorkspaceJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspacesAPIUpsertWorkspaceResponse, error)
+}
+
+type APIKeysAPIDeleteAPIKeyBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIDeleteAPIKeyBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIDeleteAPIKeyBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIGetAPIKeyBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *APIKeyBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIGetAPIKeyBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIGetAPIKeyBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIUpdateAPIKeyBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *APIKeyBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIUpdateAPIKeyBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIUpdateAPIKeyBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIDeleteOrganizationBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIDeleteOrganizationBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIDeleteOrganizationBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIGetOrganizationBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *OrganizationBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIGetOrganizationBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIGetOrganizationBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIUpdateOrganizationBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *OrganizationBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIUpdateOrganizationBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIUpdateOrganizationBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type ImageRegistriesAPICreateImageRegistryResponse struct {
@@ -2328,6 +3518,142 @@ func (r SecretsAPISetSecretMappingsResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r SecretsAPISetSecretMappingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIDeleteTeamBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIDeleteTeamBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIDeleteTeamBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIGetTeamBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *TeamBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIGetTeamBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIGetTeamBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIUpdateTeamBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *TeamBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIUpdateTeamBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIUpdateTeamBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIDeleteUserBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIDeleteUserBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIDeleteUserBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIGetUserBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIGetUserBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIGetUserBudgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type APIKeysAPIUpdateUserBudgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserBudget
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r APIKeysAPIUpdateUserBudgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r APIKeysAPIUpdateUserBudgetResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -2585,6 +3911,76 @@ func (r WorkspacesAPIUpsertWorkspaceResponse) StatusCode() int {
 	return 0
 }
 
+// APIKeysAPIDeleteAPIKeyBudgetWithResponse request returning *APIKeysAPIDeleteAPIKeyBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIDeleteAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteAPIKeyBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIDeleteAPIKeyBudget(ctx, organizationId, apiKeyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIDeleteAPIKeyBudgetResponse(rsp)
+}
+
+// APIKeysAPIGetAPIKeyBudgetWithResponse request returning *APIKeysAPIGetAPIKeyBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIGetAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetAPIKeyBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIGetAPIKeyBudget(ctx, organizationId, apiKeyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIGetAPIKeyBudgetResponse(rsp)
+}
+
+// APIKeysAPIUpdateAPIKeyBudgetWithBodyWithResponse request with arbitrary body returning *APIKeysAPIUpdateAPIKeyBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIUpdateAPIKeyBudgetWithBodyWithResponse(ctx context.Context, organizationId string, apiKeyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateAPIKeyBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateAPIKeyBudgetWithBody(ctx, organizationId, apiKeyId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateAPIKeyBudgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) APIKeysAPIUpdateAPIKeyBudgetWithResponse(ctx context.Context, organizationId string, apiKeyId string, body APIKeysAPIUpdateAPIKeyBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateAPIKeyBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateAPIKeyBudget(ctx, organizationId, apiKeyId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateAPIKeyBudgetResponse(rsp)
+}
+
+// APIKeysAPIDeleteOrganizationBudgetWithResponse request returning *APIKeysAPIDeleteOrganizationBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIDeleteOrganizationBudgetWithResponse(ctx context.Context, organizationId string, params *APIKeysAPIDeleteOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteOrganizationBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIDeleteOrganizationBudget(ctx, organizationId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIDeleteOrganizationBudgetResponse(rsp)
+}
+
+// APIKeysAPIGetOrganizationBudgetWithResponse request returning *APIKeysAPIGetOrganizationBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIGetOrganizationBudgetWithResponse(ctx context.Context, organizationId string, params *APIKeysAPIGetOrganizationBudgetParams, reqEditors ...RequestEditorFn) (*APIKeysAPIGetOrganizationBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIGetOrganizationBudget(ctx, organizationId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIGetOrganizationBudgetResponse(rsp)
+}
+
+// APIKeysAPIUpdateOrganizationBudgetWithBodyWithResponse request with arbitrary body returning *APIKeysAPIUpdateOrganizationBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIUpdateOrganizationBudgetWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateOrganizationBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateOrganizationBudgetWithBody(ctx, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateOrganizationBudgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) APIKeysAPIUpdateOrganizationBudgetWithResponse(ctx context.Context, organizationId string, body APIKeysAPIUpdateOrganizationBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateOrganizationBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateOrganizationBudget(ctx, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateOrganizationBudgetResponse(rsp)
+}
+
 // ImageRegistriesAPICreateImageRegistryWithBodyWithResponse request with arbitrary body returning *ImageRegistriesAPICreateImageRegistryResponse
 func (c *ClientWithResponses) ImageRegistriesAPICreateImageRegistryWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImageRegistriesAPICreateImageRegistryResponse, error) {
 	rsp, err := c.ImageRegistriesAPICreateImageRegistryWithBody(ctx, organizationId, contentType, body, reqEditors...)
@@ -2704,6 +4100,76 @@ func (c *ClientWithResponses) SecretsAPISetSecretMappingsWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseSecretsAPISetSecretMappingsResponse(rsp)
+}
+
+// APIKeysAPIDeleteTeamBudgetWithResponse request returning *APIKeysAPIDeleteTeamBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIDeleteTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteTeamBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIDeleteTeamBudget(ctx, organizationId, teamId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIDeleteTeamBudgetResponse(rsp)
+}
+
+// APIKeysAPIGetTeamBudgetWithResponse request returning *APIKeysAPIGetTeamBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIGetTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetTeamBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIGetTeamBudget(ctx, organizationId, teamId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIGetTeamBudgetResponse(rsp)
+}
+
+// APIKeysAPIUpdateTeamBudgetWithBodyWithResponse request with arbitrary body returning *APIKeysAPIUpdateTeamBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIUpdateTeamBudgetWithBodyWithResponse(ctx context.Context, organizationId string, teamId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateTeamBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateTeamBudgetWithBody(ctx, organizationId, teamId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateTeamBudgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) APIKeysAPIUpdateTeamBudgetWithResponse(ctx context.Context, organizationId string, teamId string, body APIKeysAPIUpdateTeamBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateTeamBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateTeamBudget(ctx, organizationId, teamId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateTeamBudgetResponse(rsp)
+}
+
+// APIKeysAPIDeleteUserBudgetWithResponse request returning *APIKeysAPIDeleteUserBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIDeleteUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*APIKeysAPIDeleteUserBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIDeleteUserBudget(ctx, organizationId, userId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIDeleteUserBudgetResponse(rsp)
+}
+
+// APIKeysAPIGetUserBudgetWithResponse request returning *APIKeysAPIGetUserBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIGetUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, reqEditors ...RequestEditorFn) (*APIKeysAPIGetUserBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIGetUserBudget(ctx, organizationId, userId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIGetUserBudgetResponse(rsp)
+}
+
+// APIKeysAPIUpdateUserBudgetWithBodyWithResponse request with arbitrary body returning *APIKeysAPIUpdateUserBudgetResponse
+func (c *ClientWithResponses) APIKeysAPIUpdateUserBudgetWithBodyWithResponse(ctx context.Context, organizationId string, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateUserBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateUserBudgetWithBody(ctx, organizationId, userId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateUserBudgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) APIKeysAPIUpdateUserBudgetWithResponse(ctx context.Context, organizationId string, userId string, body APIKeysAPIUpdateUserBudgetJSONRequestBody, reqEditors ...RequestEditorFn) (*APIKeysAPIUpdateUserBudgetResponse, error) {
+	rsp, err := c.APIKeysAPIUpdateUserBudget(ctx, organizationId, userId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAPIKeysAPIUpdateUserBudgetResponse(rsp)
 }
 
 // WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse request returning *WorkspaceSettingsAPIGetWorkspaceSettingsResponse
@@ -2851,6 +4317,190 @@ func (c *ClientWithResponses) WorkspacesAPIUpsertWorkspaceWithResponse(ctx conte
 		return nil, err
 	}
 	return ParseWorkspacesAPIUpsertWorkspaceResponse(rsp)
+}
+
+// ParseAPIKeysAPIDeleteAPIKeyBudgetResponse parses an HTTP response from a APIKeysAPIDeleteAPIKeyBudgetWithResponse call
+func ParseAPIKeysAPIDeleteAPIKeyBudgetResponse(rsp *http.Response) (*APIKeysAPIDeleteAPIKeyBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIDeleteAPIKeyBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIGetAPIKeyBudgetResponse parses an HTTP response from a APIKeysAPIGetAPIKeyBudgetWithResponse call
+func ParseAPIKeysAPIGetAPIKeyBudgetResponse(rsp *http.Response) (*APIKeysAPIGetAPIKeyBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIGetAPIKeyBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKeyBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIUpdateAPIKeyBudgetResponse parses an HTTP response from a APIKeysAPIUpdateAPIKeyBudgetWithResponse call
+func ParseAPIKeysAPIUpdateAPIKeyBudgetResponse(rsp *http.Response) (*APIKeysAPIUpdateAPIKeyBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIUpdateAPIKeyBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKeyBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIDeleteOrganizationBudgetResponse parses an HTTP response from a APIKeysAPIDeleteOrganizationBudgetWithResponse call
+func ParseAPIKeysAPIDeleteOrganizationBudgetResponse(rsp *http.Response) (*APIKeysAPIDeleteOrganizationBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIDeleteOrganizationBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIGetOrganizationBudgetResponse parses an HTTP response from a APIKeysAPIGetOrganizationBudgetWithResponse call
+func ParseAPIKeysAPIGetOrganizationBudgetResponse(rsp *http.Response) (*APIKeysAPIGetOrganizationBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIGetOrganizationBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrganizationBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIUpdateOrganizationBudgetResponse parses an HTTP response from a APIKeysAPIUpdateOrganizationBudgetWithResponse call
+func ParseAPIKeysAPIUpdateOrganizationBudgetResponse(rsp *http.Response) (*APIKeysAPIUpdateOrganizationBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIUpdateOrganizationBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrganizationBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseImageRegistriesAPICreateImageRegistryResponse parses an HTTP response from a ImageRegistriesAPICreateImageRegistryWithResponse call
@@ -3119,6 +4769,190 @@ func ParseSecretsAPISetSecretMappingsResponse(rsp *http.Response) (*SecretsAPISe
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIDeleteTeamBudgetResponse parses an HTTP response from a APIKeysAPIDeleteTeamBudgetWithResponse call
+func ParseAPIKeysAPIDeleteTeamBudgetResponse(rsp *http.Response) (*APIKeysAPIDeleteTeamBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIDeleteTeamBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIGetTeamBudgetResponse parses an HTTP response from a APIKeysAPIGetTeamBudgetWithResponse call
+func ParseAPIKeysAPIGetTeamBudgetResponse(rsp *http.Response) (*APIKeysAPIGetTeamBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIGetTeamBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TeamBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIUpdateTeamBudgetResponse parses an HTTP response from a APIKeysAPIUpdateTeamBudgetWithResponse call
+func ParseAPIKeysAPIUpdateTeamBudgetResponse(rsp *http.Response) (*APIKeysAPIUpdateTeamBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIUpdateTeamBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TeamBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIDeleteUserBudgetResponse parses an HTTP response from a APIKeysAPIDeleteUserBudgetWithResponse call
+func ParseAPIKeysAPIDeleteUserBudgetResponse(rsp *http.Response) (*APIKeysAPIDeleteUserBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIDeleteUserBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIGetUserBudgetResponse parses an HTTP response from a APIKeysAPIGetUserBudgetWithResponse call
+func ParseAPIKeysAPIGetUserBudgetResponse(rsp *http.Response) (*APIKeysAPIGetUserBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIGetUserBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserBudget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAPIKeysAPIUpdateUserBudgetResponse parses an HTTP response from a APIKeysAPIUpdateUserBudgetWithResponse call
+func ParseAPIKeysAPIUpdateUserBudgetResponse(rsp *http.Response) (*APIKeysAPIUpdateUserBudgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &APIKeysAPIUpdateUserBudgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserBudget
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -93,7 +93,7 @@ func (r *imageRegistryResource) Configure(_ context.Context, req resource.Config
 		return
 	}
 	r.client = data.client
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 }
 
 func (r *imageRegistryResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

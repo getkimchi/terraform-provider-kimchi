@@ -28,3 +28,15 @@ output-options:
     - ImageRegistriesAPI_DeleteImageRegistry
     - WorkspaceSettingsAPI_GetWorkspaceSettings
     - WorkspaceSettingsAPI_UpdateWorkspaceSettings
+    - APIKeysAPI_GetAPIKeyBudget
+    - APIKeysAPI_UpdateAPIKeyBudget
+    - APIKeysAPI_DeleteAPIKeyBudget
+    - APIKeysAPI_GetUserBudget
+    - APIKeysAPI_UpdateUserBudget
+    - APIKeysAPI_DeleteUserBudget
+    - APIKeysAPI_GetTeamBudget
+    - APIKeysAPI_UpdateTeamBudget
+    - APIKeysAPI_DeleteTeamBudget
+    - APIKeysAPI_GetOrganizationBudget
+    - APIKeysAPI_UpdateOrganizationBudget
+    - APIKeysAPI_DeleteOrganizationBudget

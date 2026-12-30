@@ -72,7 +72,7 @@ func (r *workspaceSettingsResource) Configure(_ context.Context, req resource.Co
 		return
 	}
 	r.client = data.client
-	r.organizationID = data.organizationID
+	r.organizationID = requireOrganization(data, resp)
 }
 
 func (r *workspaceSettingsResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
