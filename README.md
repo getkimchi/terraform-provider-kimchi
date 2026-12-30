@@ -109,7 +109,7 @@ with `TF_CLI_CONFIG_FILE` instead.
 ```hcl
 provider "kimchi" {
   organization_id = "..."                 # or KIMCHI_ORGANIZATION_ID (optional)
-  api_url         = "https://api.cast.ai" # or KIMCHI_API_URL (optional)
+  api_url         = "https://api.kimchi.dev" # or KIMCHI_API_URL (optional)
 }
 ```
 
@@ -117,7 +117,7 @@ provider "kimchi" {
 |---|---|---|
 | `api_key` | `KIMCHI_API_KEY` | Required. Sent as `X-API-Key`. Never logged or included in errors. |
 | `organization_id` | `KIMCHI_ORGANIZATION_ID` | Optional. If omitted, the provider calls `GET {api_url}/v1/organizations`; exactly one organization must be visible to the key. |
-| `api_url` | `KIMCHI_API_URL` | Optional, defaults to `https://api.cast.ai`; the EU address is `https://api.eu.cast.ai`. A trailing slash is accepted. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
+| `api_url` | `KIMCHI_API_URL` | Optional, defaults to `https://api.kimchi.dev`; the EU address is `https://api.eu.kimchi.dev`. A trailing slash is accepted. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
 
 Explicit configuration wins over the environment. Configuration values that
 are unknown at plan time produce an error.

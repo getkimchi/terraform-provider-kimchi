@@ -100,8 +100,8 @@ func TestValidateAPIURL(t *testing.T) {
 	t.Parallel()
 
 	valid := []string{
-		"https://api.cast.ai",
-		"https://api.cast.ai/",
+		"https://api.kimchi.dev",
+		"https://api.kimchi.dev/",
 		"https://example.com/prefix",
 		"http://localhost:8080",
 		"http://127.0.0.1:8080",
@@ -115,13 +115,13 @@ func TestValidateAPIURL(t *testing.T) {
 
 	invalid := []string{
 		"",
-		"api.cast.ai",
-		"ftp://api.cast.ai",
+		"api.kimchi.dev",
+		"ftp://api.kimchi.dev",
 		"http://example.com",
 		"http://192.168.1.1",
 		"https://",
-		"https://api.cast.ai?x=1",
-		"https://api.cast.ai#fragment",
+		"https://api.kimchi.dev?x=1",
+		"https://api.kimchi.dev#fragment",
 	}
 	for _, value := range invalid {
 		if err := validateAPIURL(value); err == nil {

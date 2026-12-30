@@ -79,9 +79,9 @@ func TestAddAPIError(t *testing.T) {
 			name:            "transport error",
 			action:          "read",
 			resourceName:    "backend",
-			err:             &kimchiapi.TransportError{Method: "GET", URL: "https://api.cast.ai", Err: errTest},
+			err:             &kimchiapi.TransportError{Method: "GET", URL: "https://api.kimchi.dev", Err: errTest},
 			wantSummary:     "Unable to read",
-			wantDetailParts: []string{"GET", "api.cast.ai"},
+			wantDetailParts: []string{"GET", "api.kimchi.dev"},
 		},
 	}
 

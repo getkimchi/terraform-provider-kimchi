@@ -17,7 +17,7 @@ import (
 	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi"
 )
 
-const defaultAPIURL = "https://api.cast.ai"
+const defaultAPIURL = "https://api.kimchi.dev"
 
 type kimchiProvider struct {
 	version               string
@@ -59,7 +59,7 @@ func (p *kimchiProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 				Optional:    true,
 			},
 			"api_url": providerschema.StringAttribute{
-				Description: "Kimchi API base URL. May also be set with KIMCHI_API_URL. The EU address is https://api.eu.cast.ai. Defaults to https://api.cast.ai.",
+				Description: "Kimchi API base URL. May also be set with KIMCHI_API_URL. The EU address is https://api.eu.kimchi.dev. Defaults to https://api.kimchi.dev.",
 				Optional:    true,
 				Validators: []validator.String{
 					stringValidator{summary: "Invalid api_url", validate: validateAPIURL},
