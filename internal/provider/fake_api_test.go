@@ -105,6 +105,8 @@ type fakeAPI struct {
 	workspaceOptions         fakeWorkspaceOptions
 	workspaceSettings        *fakeWorkspaceSettings
 	workspaceSettingsOptions fakeWorkspaceSettingsOptions
+	members                  map[string]*fakeMemberOrganization
+	memberOptions            fakeMemberOptions
 	requests                 []fakeRecordedRequest
 	nextID                   int
 	nextWorkspaceID          int
@@ -153,6 +155,8 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 		orgs:   []kimchiapi.Organization{{ID: "org1", Name: "Org One"}},
 		apiKey: "test-key",
 	}
+	f.members = newFakeMemberOrganizations()
+	f.memberOptions.meID = fakeMemberOwnerID
 	f.server = httptest.NewServer(http.HandlerFunc(f.serveHTTP))
 	t.Cleanup(f.server.Close)
 	return f
@@ -173,6 +177,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Method: r.Method,
 		Path:   r.URL.Path,
 		Query:  r.URL.RawQuery,
+		Header: r.Header.Clone(),
 		Body:   append([]byte(nil), body...),
 	})
 
@@ -186,6 +191,9 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Path == "/v1/organizations" && r.Method == http.MethodGet {
 		_ = json.NewEncoder(w).Encode(map[string]any{"organizations": f.orgs})
+		return
+	}
+	if f.serveMemberAPI(w, r) {
 		return
 	}
 

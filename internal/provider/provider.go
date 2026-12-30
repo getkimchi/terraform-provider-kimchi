@@ -27,6 +27,7 @@ type kimchiProvider struct {
 type providerData struct {
 	client         *kimchiapi.Client
 	organizationID string
+	members        *memberDirectoryStore
 }
 
 func New(version string) func() provider.Provider {
@@ -42,7 +43,7 @@ func (p *kimchiProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (p *kimchiProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = providerschema.Schema{
-		Description: "Manage Kimchi workspace templates, workspaces, organization workspace settings, secrets and image registries.",
+		Description: "Manage Kimchi workspace templates, workspaces, organization workspace settings, secrets, image registries and organization members.",
 		Attributes: map[string]providerschema.Attribute{
 			"api_key": providerschema.StringAttribute{
 				Description: "Kimchi API key. May also be set with KIMCHI_API_KEY.",
@@ -127,7 +128,11 @@ func (p *kimchiProvider) Configure(ctx context.Context, req provider.ConfigureRe
 		return
 	}
 
-	resp.ResourceData = &providerData{client: client, organizationID: organizationID}
+	resp.ResourceData = &providerData{
+		client:         client,
+		organizationID: organizationID,
+		members:        newMemberDirectoryStore(client, organizationID),
+	}
 }
 
 func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
@@ -137,6 +142,7 @@ func (p *kimchiProvider) Resources(context.Context) []func() resource.Resource {
 		NewSecretResource,
 		NewImageRegistryResource,
 		NewWorkspaceSettingsResource,
+		NewMemberResource,
 	}
 }
 
