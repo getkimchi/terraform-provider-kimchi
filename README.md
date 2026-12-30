@@ -1,19 +1,22 @@
 # Terraform provider for Kimchi
 
 This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
-workspace templates, workspaces, secrets, connections to image registries,
-and budgets.
-A template is a saved recipe (size, tools, network rules). A workspace is the
-cloud machine that a developer works in. A secret is a value that Kimchi adds
-to requests to one host. An image registry stores container images. A budget
-is a monthly spend limit (per API key, user, team or organization). The
+This is a Terraform provider for [Kimchi](https://kimchi.dev). It manages
+workspace templates, workspaces, organization-wide workspace settings, secrets,
+connections to image registries, people in an organization, and budgets. A
+template is a saved recipe (size, tools, network rules). A workspace is the
+cloud machine that a developer works in. Workspace settings control deletion
+retention for new workspaces. A secret is a value that Kimchi adds to requests
+to one host. An image registry stores container images. A budget is a monthly
+spend limit (per API key, user, team or organization). The
 `kimchi_organizations` data source lists the organizations the API key can
 access.
 
 **Status: early prototype.** `kimchi_workspace_template`, `kimchi_workspace`,
-`kimchi_secret`, `kimchi_image_registry`, `kimchi_api_key_budget`,
-`kimchi_user_budget`, `kimchi_team_budget` and `kimchi_organization_budget`
-are implemented, as is the `kimchi_organizations` data source.
+`kimchi_workspace_settings`, `kimchi_secret`, `kimchi_image_registry`,
+`kimchi_member`, `kimchi_api_key_budget`, `kimchi_user_budget`,
+`kimchi_team_budget` and `kimchi_organization_budget` are implemented, as is
+the `kimchi_organizations` data source.
 
 Terraform compares your configuration with the resources that exist.
 `terraform plan` previews a change. `terraform apply` makes it.
@@ -129,10 +132,11 @@ templates, workspaces and secrets, and change what it created itself. It
 needs the Owner role only for templates and workspaces that somebody else
 created. A new service account is a Viewer and can neither create nor change
 anything; change its role in the console under Access control > Service
-accounts. Connecting a registry needs the API key of a person who is an
-organization owner, so keep registries in a configuration of their own when the
-rest is applied by a pipeline; the template then uses the image address as
-plain text.
+accounts. Connecting a registry, changing workspace settings or managing people
+needs the API key of a person who is an organization owner, so keep these in a
+configuration of their own when the rest is applied by a pipeline; the template
+then uses the image address as plain text. A service account cannot invite
+people, even when it is an owner.
 
 ## Resource `kimchi_workspace_template`
 
@@ -171,7 +175,7 @@ resource "kimchi_workspace_template" "backend" {
 | `network` | optional object | `default` is `"deny"` (the default) or `"allow"`; `allowed` and `denied` are optional sets of at most 100 lowercase destinations each. Sent sorted. When `network` is omitted, workspaces have no internet access; `default = "allow"` opens it. |
 | `startup_script` | optional string | At most 65536 bytes. Stored byte for byte. Only new workspaces get a later change. |
 | `files` | optional map of strings | At most 32 entries, keyed by home-relative path. Stored byte for byte. Only new workspaces get a later change. |
-| `keep_deleted_for` | optional string | `"0s"` or whole hours from `1h` to `2160h` (for example `"168h"`). Sent to the API as seconds. It only has an effect if the organization allows templates to set it. |
+| `keep_deleted_for` | optional string | `"0s"` or whole hours from `1h` to `2160h` (for example `"168h"`). Sent to the API as seconds. The organization-wide `allow_template_keep_deleted_for` setting controls whether new workspaces may use it. |
 
 All optional attributes can be removed from configuration to clear them in the
 API. Updates are full replacements; changing `name` is the only change that
@@ -315,6 +319,179 @@ Destroy removes the connection and its token from Kimchi. Template images that
 are ready keep working; images still being prepared fail.
 
 See `examples/image` for a complete example and its Terraform tests.
+
+## Resource `kimchi_workspace_settings`
+
+This resource manages the deletion settings of the configured organization.
+One organization has one set of settings. These are the settings shown in the
+console on the Workspace settings page: "Keep deleted data for" and "Allow
+custom period per template". Applying changes the existing settings.
+
+```hcl
+resource "kimchi_workspace_settings" "company" {
+  keep_deleted_for                = "720h"
+  allow_template_keep_deleted_for = false
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `id` | computed string | The organization ID. |
+| `keep_deleted_for` | required string | Whole hours from `1h` to `2160h` (90 days), for example `"168h"`. Equal durations in another spelling do not cause a change. `"0s"` is not allowed here, but a template may use it. |
+| `allow_template_keep_deleted_for` | optional, computed bool | Defaults to `true`. When false, a template's `keep_deleted_for` is ignored and the organization-wide value is used. |
+
+A workspace gets these values when it is created. A change only affects
+workspaces created later; existing workspaces keep their values.
+
+Only an organization owner can change these settings. Run Terraform with the
+API key of a person who is an owner. A Viewer can read them but cannot save
+them.
+
+If custom settings were saved before Terraform manages them and differ from
+the configuration and the platform defaults, the plan warns and shows the
+current values. Use those values in the configuration to keep them. Applying
+replaces the current settings.
+
+Import the settings with the configured organization ID:
+
+```sh
+terraform import kimchi_workspace_settings.company <organization-id>
+```
+
+An ID for another organization is refused.
+
+Destroy puts the platform defaults back: at the moment, deleted data is kept
+for 30 days and templates may set their own time. It stops without changing
+anything if the API does not say what the default is.
+
+See `examples/settings` for a complete example and its Terraform tests.
+
+## Resource `kimchi_member`
+
+This resource manages one person's access to the configured organization. A
+person can have several roles in the console; the highest one counts. This
+resource can invite the person or change their organization role. It never
+changes another person's role. Roles for single clusters and roles that come
+from a group or from single sign-on are not changed here.
+
+```hcl
+resource "kimchi_member" "ana" {
+  email = "ana@example.com"
+  role  = "member"
+}
+```
+
+For several people, use a map from email addresses to roles:
+
+```hcl
+locals {
+  people = {
+    "ana@example.com" = "member"
+    "bea@example.com" = "viewer"
+  }
+}
+
+resource "kimchi_member" "people" {
+  for_each = local.people
+
+  email = each.key
+  role  = each.value
+}
+```
+
+| Attribute | Type | Description |
+|---|---|---|
+| `email` | required string | The person's plain email address. Letter case is ignored for matching and the configured spelling is kept. Requests use lower case. Changing to another person replaces the resource. |
+| `role` | required string | `"owner"`, `"member"` or `"viewer"`. When a person has several roles, the highest one counts. Equivalent console role names are treated as the same role. |
+| `id` | computed string | The email address in lower case. |
+| `status` | computed string | `"invited"` or `"active"`. |
+| `user_id` | computed string | The person's user ID after they join; `null` while invited. Two accounts with the same email and no existing `user_id` are refused. |
+
+Each person belongs in one `kimchi_member` block only. A person without an
+open invitation is invited once. A matching open invitation is taken over
+without sending another email. A different role replaces the invitation and
+older spellings of the address are cancelled. An invitation stays open for
+up to 5 days. Inviting requires the API key of a person who is an organization
+owner. A service account cannot invite people, regardless of its role. In an
+organization that also has roles without the Kimchi prefix, open invitations
+made for the Cast AI product are left alone, unless they are for exactly the
+same spelling of the address: a new invitation replaces those.
+
+### What Terraform does to a person
+
+| When | What Terraform does |
+|---|---|
+| The block is new and the person is there | Takes over their membership without sending an invitation. The plan warns and shows the current role. |
+| The block is new and an invitation is open | Takes over a matching invitation, or replaces one with another role. |
+| The person or invitation is new | Sends one invitation and checks that it is visible in the configured organization. |
+| You change an invited person's role | Sends a new invitation with that role and cancels older invitations. `status` and `user_id` are unknown until apply. |
+| You change an active person's role | Adds the wanted role before lowering higher roles. Extra lower roles stay. `status` and `user_id` stay known. |
+| An invitation expires or is cancelled | Removes the resource from state with a warning. Applying sends a new invitation. |
+| An active person leaves elsewhere | Removes the resource from state with a warning. Applying invites them again; remove the block if they left on purpose. |
+| You rename or move the block, or remove one of two blocks for the same person | Stops the plan because another block keeps the person. Use a `moved` block or `terraform state mv` after a rename; if two blocks managed the person, use `terraform state rm ADDRESS` to forget the extra one. |
+| You remove the block | Cancels their open invitations or removes the person and their access. Their API keys stop working. Workspaces are not removed. |
+
+For example, this moves `kimchi_member.ana` to the matching entry in the
+`for_each` example above:
+
+```hcl
+moved {
+  from = kimchi_member.ana
+  to   = kimchi_member.people["ana@example.com"]
+}
+```
+
+Add the block and run `terraform plan` again. You can use `terraform state mv`
+with the same addresses instead. If two blocks managed the same person, use
+`terraform state rm ADDRESS` to forget the extra block, then plan again.
+
+A removed person's workspaces keep running and cost money until an owner
+deletes them. The destroy plan warns about this before removing access.
+
+Terraform refuses to change the role of the person whose key runs Terraform.
+Ask another owner to make that change. It also refuses to lower or remove the
+last owner. Removing the caller or last owner's block only stops Terraform
+managing them; they stay in the organization. These checks run during plan
+and again against fresh data during apply. When two owners are lowered in one
+apply, the second change stops.
+
+Higher roles supplied by single sign-on, a parent organization or the system
+are not lowered. Roles for other organizations, single clusters or other
+resources are not changed. Roles that come from groups add up, and the
+highest one counts. This resource does not manage groups or single sign-on.
+The plan reports when such a higher role prevents a requested change.
+
+If a write has no clear response, Terraform does not repeat it. It reads the
+organization again to check whether the change happened. A confirmed invitation
+gets a warning because its email may not have been sent. To send it again, use
+`terraform apply -replace=...`. Use `-replace` only for open invitations: on a
+person who has already joined, it removes them from the organization and
+invites them again. Otherwise the error says that another Terraform run checks
+the current state first.
+
+### Import people
+
+Import one person by email in any letter case:
+
+```sh
+terraform import kimchi_member.ana Ana@example.com
+```
+
+For a `for_each` map, add an import block for each entry and run apply:
+
+```hcl
+import {
+  for_each = local.people
+
+  to = kimchi_member.people[each.key]
+  id = each.key
+}
+```
+
+A missing person and open invitation gives a not-found error. After import,
+the plan is empty when the configured role already counts for that person.
+
+See `examples/people` for a complete example and its Terraform tests.
 
 ## Resource `kimchi_workspace`
 
@@ -521,11 +698,11 @@ make lint      # go vet, gofmt check and golangci-lint
 make generate  # regenerate the API client from the published API description
 ```
 
-`make generate` downloads the API description that the client is generated
-from (`https://api.cast.ai/spec/ai-optimizer/openapi.yaml`) and needs
-network access. The list operations are left out on purpose. A weekly
-workflow regenerates the client and fails when the published description
-changed something in it.
+`make generate` downloads the two published API descriptions that the clients
+are generated from (`https://api.cast.ai/spec/ai-optimizer/openapi.yaml` and
+`https://api.cast.ai/v1/spec/openapi.json`) and needs network access. Unused
+operations are left out of the generated clients. A weekly workflow regenerates
+the clients and fails when a published description changes them.
 
 `make testacc` runs `terraform-plugin-testing` and the examples' Terraform
 tests against an in-process fake Kimchi API (`httptest`). It needs no internet
@@ -568,8 +745,19 @@ has six runs: create, change memory, change packages and rename the workspace,
 plus two runs that check that nothing is left to change after creating and
 after changing the memory. The test also checks that memory updates and
 renaming keep the same workspace, and that package-only template changes leave
-it alone. The template, secret and image examples have their own test suites in
-`examples/template`, `examples/secret` and `examples/image`.
+it alone. The template, secret, image and settings examples have their own test
+suites in `examples/template`, `examples/secret`, `examples/image`,
+`examples/settings` and `examples/people`.
+
+Warning: the people test in `examples/people` sends real invitation emails on
+a real organization to the addresses in the test. Its example.com addresses
+reach nobody. It cancels those open invitations at the end. Use a test
+organization and only addresses whose owners have agreed to receive email.
+
+Warning: the settings test in `examples/settings` replaces the organization's
+workspace settings on a real organization and leaves the platform defaults, not
+the earlier values, at the end. Run it only on a test organization or against
+the fake API.
 
 The workspace test starts a real machine for a few minutes, which may cost
 money. At the end it deletes its workspace and template for good. If a test was
@@ -586,6 +774,8 @@ interrupted, delete anything with those test names in the Kimchi console.
 - `examples/workspace` – a template, a workspace, and their Terraform tests
 - `examples/secret` – a secret and its Terraform tests
 - `examples/image` – an image registry, a template with an image, and their Terraform tests
+- `examples/settings` – organization workspace settings and their Terraform tests
+- `examples/people` – organization members and their Terraform tests
 
 ## License
 

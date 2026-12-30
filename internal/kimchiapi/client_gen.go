@@ -365,6 +365,13 @@ type Workspace struct {
 // WorkspaceStatus defines model for Workspace.Status.
 type WorkspaceStatus string
 
+// WorkspaceDeletionSettings defines model for WorkspaceDeletionSettings.
+type WorkspaceDeletionSettings struct {
+	ArchiveRetention                string  `json:"archiveRetention"`
+	DefaultArchiveRetention         *string `json:"defaultArchiveRetention,omitempty"`
+	TemplateArchiveRetentionEnabled bool    `json:"templateArchiveRetentionEnabled"`
+}
+
 // WorkspaceImage defines model for WorkspaceImage.
 type WorkspaceImage struct {
 	ImageDigest    *string    `json:"imageDigest,omitempty"`
@@ -383,6 +390,12 @@ type WorkspaceResources struct {
 	Cpu     *string `json:"cpu,omitempty"`
 	Memory  *string `json:"memory,omitempty"`
 	PvcSize *string `json:"pvcSize,omitempty"`
+}
+
+// WorkspaceSettings defines model for WorkspaceSettings.
+type WorkspaceSettings struct {
+	Deletion   WorkspaceDeletionSettings `json:"deletion"`
+	UpdateTime *time.Time                `json:"updateTime,omitempty"`
 }
 
 // WorkspaceSpec defines model for WorkspaceSpec.
@@ -432,6 +445,9 @@ type SecretsAPIUpdateSecretJSONRequestBody = Secret
 
 // SecretsAPISetSecretMappingsJSONRequestBody defines body for SecretsAPISetSecretMappings for application/json ContentType.
 type SecretsAPISetSecretMappingsJSONRequestBody = SetSecretMappingsRequest
+
+// WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody defines body for WorkspaceSettingsAPIUpdateWorkspaceSettings for application/json ContentType.
+type WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody = WorkspaceSettings
 
 // WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody defines body for WorkspaceTemplatesAPICreateWorkspaceTemplate for application/json ContentType.
 type WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody = WorkspaceTemplate
@@ -625,6 +641,14 @@ type ClientInterface interface {
 	SecretsAPISetSecretMappingsWithBody(ctx context.Context, organizationId string, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspaceSettingsAPIGetWorkspaceSettings request
+	WorkspaceSettingsAPIGetWorkspaceSettings(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBody request with any body
+	WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	WorkspaceSettingsAPIUpdateWorkspaceSettings(ctx context.Context, organizationId string, body WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody request with any body
 	WorkspaceTemplatesAPICreateWorkspaceTemplateWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -822,6 +846,42 @@ func (c *APIClient) SecretsAPISetSecretMappingsWithBody(ctx context.Context, org
 
 func (c *APIClient) SecretsAPISetSecretMappings(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSecretsAPISetSecretMappingsRequest(c.Server, organizationId, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspaceSettingsAPIGetWorkspaceSettings(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspaceSettingsAPIGetWorkspaceSettingsRequest(c.Server, organizationId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBody(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequestWithBody(c.Server, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *APIClient) WorkspaceSettingsAPIUpdateWorkspaceSettings(ctx context.Context, organizationId string, body WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequest(c.Server, organizationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1420,6 +1480,87 @@ func NewSecretsAPISetSecretMappingsRequestWithBody(server string, organizationId
 	return req, nil
 }
 
+// NewWorkspaceSettingsAPIGetWorkspaceSettingsRequest generates requests for WorkspaceSettingsAPIGetWorkspaceSettings
+func NewWorkspaceSettingsAPIGetWorkspaceSettingsRequest(server string, organizationId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspace-settings", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequest calls the generic WorkspaceSettingsAPIUpdateWorkspaceSettings builder with application/json body
+func NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequest(server string, organizationId string, body WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequestWithBody(server, organizationId, "application/json", bodyReader)
+}
+
+// NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequestWithBody generates requests for WorkspaceSettingsAPIUpdateWorkspaceSettings with any type of body
+func NewWorkspaceSettingsAPIUpdateWorkspaceSettingsRequestWithBody(server string, organizationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "organizationId", runtime.ParamLocationPath, organizationId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-optimizer/v1beta/organizations/%s/workspace-settings", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewWorkspaceTemplatesAPICreateWorkspaceTemplateRequest calls the generic WorkspaceTemplatesAPICreateWorkspaceTemplate builder with application/json body
 func NewWorkspaceTemplatesAPICreateWorkspaceTemplateRequest(server string, organizationId string, body WorkspaceTemplatesAPICreateWorkspaceTemplateJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -1942,6 +2083,14 @@ type ClientWithResponsesInterface interface {
 
 	SecretsAPISetSecretMappingsWithResponse(ctx context.Context, organizationId string, id string, body SecretsAPISetSecretMappingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SecretsAPISetSecretMappingsResponse, error)
 
+	// WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse request
+	WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIGetWorkspaceSettingsResponse, error)
+
+	// WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBodyWithResponse request with any body
+	WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse, error)
+
+	WorkspaceSettingsAPIUpdateWorkspaceSettingsWithResponse(ctx context.Context, organizationId string, body WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse, error)
+
 	// WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse request with any body
 	WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceTemplatesAPICreateWorkspaceTemplateResponse, error)
 
@@ -2179,6 +2328,52 @@ func (r SecretsAPISetSecretMappingsResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r SecretsAPISetSecretMappingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspaceSettingsAPIGetWorkspaceSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkspaceSettings
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspaceSettingsAPIGetWorkspaceSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspaceSettingsAPIGetWorkspaceSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkspaceSettings
+	JSONDefault  *Status
+}
+
+// Status returns HTTPResponse.Status
+func (r WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -2509,6 +2704,32 @@ func (c *ClientWithResponses) SecretsAPISetSecretMappingsWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseSecretsAPISetSecretMappingsResponse(rsp)
+}
+
+// WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse request returning *WorkspaceSettingsAPIGetWorkspaceSettingsResponse
+func (c *ClientWithResponses) WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse(ctx context.Context, organizationId string, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIGetWorkspaceSettingsResponse, error) {
+	rsp, err := c.WorkspaceSettingsAPIGetWorkspaceSettings(ctx, organizationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspaceSettingsAPIGetWorkspaceSettingsResponse(rsp)
+}
+
+// WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBodyWithResponse request with arbitrary body returning *WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse
+func (c *ClientWithResponses) WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBodyWithResponse(ctx context.Context, organizationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse, error) {
+	rsp, err := c.WorkspaceSettingsAPIUpdateWorkspaceSettingsWithBody(ctx, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspaceSettingsAPIUpdateWorkspaceSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) WorkspaceSettingsAPIUpdateWorkspaceSettingsWithResponse(ctx context.Context, organizationId string, body WorkspaceSettingsAPIUpdateWorkspaceSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse, error) {
+	rsp, err := c.WorkspaceSettingsAPIUpdateWorkspaceSettings(ctx, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWorkspaceSettingsAPIUpdateWorkspaceSettingsResponse(rsp)
 }
 
 // WorkspaceTemplatesAPICreateWorkspaceTemplateWithBodyWithResponse request with arbitrary body returning *WorkspaceTemplatesAPICreateWorkspaceTemplateResponse
@@ -2898,6 +3119,72 @@ func ParseSecretsAPISetSecretMappingsResponse(rsp *http.Response) (*SecretsAPISe
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Secret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspaceSettingsAPIGetWorkspaceSettingsResponse parses an HTTP response from a WorkspaceSettingsAPIGetWorkspaceSettingsWithResponse call
+func ParseWorkspaceSettingsAPIGetWorkspaceSettingsResponse(rsp *http.Response) (*WorkspaceSettingsAPIGetWorkspaceSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspaceSettingsAPIGetWorkspaceSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkspaceSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWorkspaceSettingsAPIUpdateWorkspaceSettingsResponse parses an HTTP response from a WorkspaceSettingsAPIUpdateWorkspaceSettingsWithResponse call
+func ParseWorkspaceSettingsAPIUpdateWorkspaceSettingsResponse(rsp *http.Response) (*WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WorkspaceSettingsAPIUpdateWorkspaceSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkspaceSettings
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

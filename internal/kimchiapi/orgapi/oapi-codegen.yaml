@@ -1,0 +1,21 @@
+package: orgapi
+generate:
+  models: true
+  client: true
+output-options:
+  client-type-name: APIClient
+  overlay:
+    path: overlay.yaml
+    strict: false
+  include-operation-ids:
+    - UsersAPI_CurrentUserProfile
+    - UsersAPI_ListOrganizationUsers
+    - UsersAPI_RemoveUserFromOrganization
+    - UsersAPI_ListInvitations
+    - UsersAPI_CreateInvitations
+    - UsersAPI_DeleteInvitation
+    - RbacServiceAPI_ListRoles
+    - RbacServiceAPI_ListRoleBindings
+    - RbacServiceAPI_CreateRoleBindings
+    - RbacServiceAPI_UpdateRoleBinding
+    - RbacServiceAPI_DeleteRoleBinding

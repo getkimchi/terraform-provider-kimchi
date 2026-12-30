@@ -95,23 +95,27 @@ type fakeAPI struct {
 	t      *testing.T
 	server *httptest.Server
 
-	mu                   sync.Mutex
-	templates            map[string]*fakeTemplate
-	workspaces           map[string]*fakeWorkspace
-	secrets              map[string]*fakeSecret
-	imageRegistries      map[string]*fakeImageRegistry
-	budgets              map[string]*fakeBudget
-	secretOptions        fakeSecretOptions
-	imageRegistryOptions fakeImageRegistryOptions
-	workspaceOptions     fakeWorkspaceOptions
-	requests             []fakeRecordedRequest
-	nextID               int
-	nextWorkspaceID      int
-	nextSecretID         int
-	nextImageRegistryID  int
-	mode                 emptyMode
-	orgs                 []kimchiapi.Organization
-	apiKey               string
+	mu                       sync.Mutex
+	templates                map[string]*fakeTemplate
+	workspaces               map[string]*fakeWorkspace
+	secrets                  map[string]*fakeSecret
+	imageRegistries          map[string]*fakeImageRegistry
+	budgets                  map[string]*fakeBudget
+	secretOptions            fakeSecretOptions
+	imageRegistryOptions     fakeImageRegistryOptions
+	workspaceOptions         fakeWorkspaceOptions
+	workspaceSettings        *fakeWorkspaceSettings
+	workspaceSettingsOptions fakeWorkspaceSettingsOptions
+	members                  map[string]*fakeMemberOrganization
+	memberOptions            fakeMemberOptions
+	requests                 []fakeRecordedRequest
+	nextID                   int
+	nextWorkspaceID          int
+	nextSecretID             int
+	nextImageRegistryID      int
+	mode                     emptyMode
+	orgs                     []kimchiapi.Organization
+	apiKey                   string
 
 	listCalled           bool
 	failGetCount         int
@@ -136,6 +140,10 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 		workspaces:      map[string]*fakeWorkspace{},
 		secrets:         map[string]*fakeSecret{},
 		imageRegistries: map[string]*fakeImageRegistry{},
+		workspaceSettings: &fakeWorkspaceSettings{
+			ArchiveRetention:                fakeWorkspaceSettingsDefaultRetention,
+			TemplateArchiveRetentionEnabled: true,
+		},
 		workspaceOptions: fakeWorkspaceOptions{
 			readErrors:           map[string][]int{},
 			statusScripts:        map[string][]string{},
@@ -148,6 +156,8 @@ func newFakeAPI(t *testing.T, mode emptyMode) *fakeAPI {
 		orgs:   []kimchiapi.Organization{{ID: "org1", Name: "Org One"}},
 		apiKey: "test-key",
 	}
+	f.members = newFakeMemberOrganizations()
+	f.memberOptions.meID = fakeMemberOwnerID
 	f.server = httptest.NewServer(http.HandlerFunc(f.serveHTTP))
 	t.Cleanup(f.server.Close)
 	return f
@@ -168,6 +178,7 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Method: r.Method,
 		Path:   r.URL.Path,
 		Query:  r.URL.RawQuery,
+		Header: r.Header.Clone(),
 		Body:   append([]byte(nil), body...),
 	})
 
@@ -181,6 +192,9 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Path == "/v1/organizations" && r.Method == http.MethodGet {
 		_ = json.NewEncoder(w).Encode(map[string]any{"organizations": f.orgs})
+		return
+	}
+	if f.serveMemberAPI(w, r) {
 		return
 	}
 
@@ -203,6 +217,10 @@ func (f *fakeAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) >= 2 && parts[1] == "image-registries" {
 		f.serveImageRegistries(w, r, parts)
+		return
+	}
+	if len(parts) >= 2 && parts[1] == "workspace-settings" {
+		f.serveWorkspaceSettings(w, r, parts)
 		return
 	}
 	// Budget endpoints: api-keys/{id}/budget, users/{id}/budget,

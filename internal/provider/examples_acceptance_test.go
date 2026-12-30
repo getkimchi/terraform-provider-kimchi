@@ -80,4 +80,8 @@ func TestAccExamples(t *testing.T) {
 	if registryCount != 0 {
 		t.Errorf("fake API still holds %d image registries after the example tests", registryCount)
 	}
+	settings := fake.getWorkspaceSettings()
+	if settings.ArchiveRetention != fakeWorkspaceSettingsDefaultRetention || !settings.TemplateArchiveRetentionEnabled {
+		t.Errorf("fake API workspace settings after the example tests = %#v, want platform defaults", settings)
+	}
 }

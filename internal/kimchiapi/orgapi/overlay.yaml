@@ -1,0 +1,35 @@
+# Keep published description text out of the public generated client.
+overlay: 1.0.0
+x-speakeasy-jsonpath: rfc9535
+info:
+  title: Remove API descriptions
+  version: 1.0.0
+actions:
+  - target: $.info.description
+    remove: true
+  - target: $.components.schemas.*.description
+    remove: true
+  - target: $.components.schemas..properties.*.description
+    remove: true
+  - target: $.components.schemas..items.description
+    remove: true
+  - target: $.components.schemas..additionalProperties.description
+    remove: true
+  - target: $.components.schemas..allOf[*].description
+    remove: true
+  - target: $.components.schemas..anyOf[*].description
+    remove: true
+  - target: $.components.schemas..oneOf[*].description
+    remove: true
+  - target: $.components.schemas..not.description
+    remove: true
+  - target: $.components.parameters.*.description
+    remove: true
+  - target: $.paths.*.parameters[*].description
+    remove: true
+  - target: $.paths.*.*.parameters[*].description
+    remove: true
+  - target: $.paths.*.*.description
+    remove: true
+  - target: $.paths.*.*.summary
+    remove: true

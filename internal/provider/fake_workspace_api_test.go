@@ -14,6 +14,7 @@ type fakeRecordedRequest struct {
 	Method string
 	Path   string
 	Query  string
+	Header http.Header
 	Body   []byte
 }
 
@@ -699,6 +700,7 @@ func (f *fakeAPI) recordedRequests() []fakeRecordedRequest {
 	copy(result, f.requests)
 	for i := range result {
 		result[i].Body = append([]byte(nil), result[i].Body...)
+		result[i].Header = result[i].Header.Clone()
 	}
 	return result
 }

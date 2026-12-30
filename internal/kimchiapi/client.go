@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/getkimchi/terraform-provider-kimchi/internal/kimchiapi/orgapi"
 )
 
 const (
@@ -29,10 +31,12 @@ type Client struct {
 	apiKey    string
 	userAgent string
 
-	http      *http.Client
-	writeHTTP *http.Client
-	api       *ClientWithResponses
-	writeAPI  *ClientWithResponses
+	http        *http.Client
+	writeHTTP   *http.Client
+	api         *ClientWithResponses
+	writeAPI    *ClientWithResponses
+	orgAPI      *orgapi.ClientWithResponses
+	writeOrgAPI *orgapi.ClientWithResponses
 
 	retryBaseDelay time.Duration
 }
@@ -63,6 +67,26 @@ func New(baseURL, apiKey, version string) (*Client, error) {
 	c.writeAPI, err = newGeneratedClient(baseURL, c.writeHTTP, c.setHeaders)
 	if err != nil {
 		return nil, fmt.Errorf("create workspace write API client: %w", err)
+	}
+	c.orgAPI, err = orgapi.NewClientWithResponses(baseURL,
+		orgapi.WithHTTPClient(c.http),
+		orgapi.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+			c.setHeaders(req)
+			return nil
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create organization API client: %w", err)
+	}
+	c.writeOrgAPI, err = orgapi.NewClientWithResponses(baseURL,
+		orgapi.WithHTTPClient(c.writeHTTP),
+		orgapi.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+			c.setHeaders(req)
+			return nil
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create organization write API client: %w", err)
 	}
 
 	return c, nil
